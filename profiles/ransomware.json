@@ -1,0 +1,25 @@
+{
+  "id": "ransomware-operator",
+  "name": "Human-operated ransomware (LockBit-style)",
+  "family": "ransomware",
+  "description": "Phishing attachment drops a loader, operators dump credentials, spread with admin shares and SMB exploits, delete backups and encrypt everything.",
+  "objective": "encrypt",
+  "known": true,
+  "evasion": 0.35,
+  "stealth": 0.35,
+  "livingOffTheLand": false,
+  "signatures": ["lockbit", "ransom note README-RESTORE.txt", "vssadmin delete shadows"],
+  "iocs": { "domains": ["update-cdn-check.example"], "hashes": [] },
+  "stages": [
+    { "action": "phishing", "technique": "T1566.001", "name": "Invoice-themed email with macro document", "vector": "attachment", "targets": "type:workstation", "clickRate": 0.35 },
+    { "action": "execute", "technique": "T1204.002", "name": "User enables macros, loader runs" },
+    { "action": "c2", "technique": "T1071.001", "name": "Beacon to operator over HTTPS", "port": 443, "domainReputation": "malicious", "required": true },
+    { "action": "privilege_escalation", "technique": "T1068", "name": "PrintNightmare privilege escalation", "exploit": "CVE-2021-34527" },
+    { "action": "discovery", "technique": "T1046", "name": "Network scan for SMB/RDP", "ports": [445, 3389] },
+    { "action": "credential_access", "technique": "T1003.001", "name": "Dump LSASS for cached admin passwords", "requiresAdmin": true },
+    { "action": "lateral_movement", "technique": "T1021.002", "name": "Spread via admin shares / SMB exploit", "method": "auto", "port": 445, "targets": "endpoints", "waves": 3 },
+    { "action": "defense_evasion", "technique": "T1562.001", "name": "Disable antivirus" },
+    { "action": "inhibit_recovery", "technique": "T1490", "name": "Delete shadow copies and NAS backups" },
+    { "action": "impact", "technique": "T1486", "name": "Encrypt files and network shares", "effect": "encrypt" }
+  ]
+}

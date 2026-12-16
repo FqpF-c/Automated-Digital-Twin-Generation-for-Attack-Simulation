@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<nmaprun scanner="nmap" args="nmap -sV -O -oX scan.xml 10.0.0.0/24">
+<host><status state="up"/><address addr="10.0.0.1" addrtype="ipv4"/><address addr="00:09:0F:AA:BB:01" addrtype="mac" vendor="Fortinet"/>
+<hostnames><hostname name="edge-fw" type="PTR"/></hostnames>
+<ports><port protocol="tcp" portid="443"><state state="open"/><service name="https"/></port></ports>
+<os><osmatch name="Fortinet FortiOS 7.2" accuracy="95"/></os></host>
+<host><status state="up"/><address addr="10.0.0.10" addrtype="ipv4"/>
+<hostnames><hostname name="files01" type="PTR"/></hostnames>
+<ports><port protocol="tcp" portid="445"><state state="open"/><service name="microsoft-ds"/></port>
+<port protocol="tcp" portid="88"><state state="open"/><service name="kerberos-sec"/></port>
+<port protocol="tcp" portid="3389"><state state="open"/><service name="ms-wbt-server"/></port></ports>
+<os><osmatch name="Microsoft Windows Server 2019" accuracy="96"/></os></host>
+<host><status state="up"/><address addr="10.0.0.21" addrtype="ipv4"/>
+<ports><port protocol="tcp" portid="445"><state state="open"/><service name="microsoft-ds"/></port></ports>
+<os><osmatch name="Microsoft Windows 10 1909" accuracy="90"/></os></host>
+<host><status state="up"/><address addr="10.0.0.40" addrtype="ipv4"/><address addr="44:19:B6:00:00:01" addrtype="mac" vendor="Hikvision"/>
+<ports><port protocol="tcp" portid="554"><state state="open"/><service name="rtsp"/></port><port protocol="tcp" portid="23"><state state="open"/><service name="telnet"/></port></ports></host>
+<host><status state="down"/><address addr="10.0.0.99" addrtype="ipv4"/></host>
+</nmaprun>

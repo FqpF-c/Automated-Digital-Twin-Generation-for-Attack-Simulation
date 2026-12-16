@@ -1,0 +1,47 @@
+{
+  "name": "Acme Design Studio",
+  "description": "Six-seat design studio with an on-premises file/AD server, NAS backups, a network printer, a Wi-Fi access point and an IP camera.",
+  "internet": { "id": "INTERNET", "name": "Internet" },
+  "subnets": [
+    { "id": "USERS", "name": "Staff LAN", "cidr": "192.168.10.0/24", "vlan": 10 },
+    { "id": "SERVERS", "name": "Server VLAN", "cidr": "192.168.20.0/24", "vlan": 20 },
+    { "id": "IOT", "name": "IoT / printers", "cidr": "192.168.30.0/24", "vlan": 30 },
+    { "id": "MGMT", "name": "Network management", "cidr": "192.168.99.0/24", "vlan": 99 }
+  ],
+  "perimeter": {
+    "portForwards": [
+      { "port": 3389, "proto": "tcp", "to": "SRV-01", "note": "Remote Desktop for the owner working from home" }
+    ]
+  },
+  "devices": [
+    { "id": "FW-01", "name": "Edge firewall / router", "type": "firewall", "os": "FortiOS 7.2", "subnet": "MGMT", "ip": "192.168.99.1", "criticality": 5,
+      "services": [ { "port": 443, "proto": "tcp", "name": "https-admin" }, { "port": 53, "proto": "udp", "name": "dns" } ] },
+    { "id": "SW-01", "name": "Core switch", "type": "switch", "os": "Managed L2/L3 switch", "subnet": "MGMT", "ip": "192.168.99.2", "criticality": 4,
+      "services": [ { "port": 22, "proto": "tcp", "name": "ssh" } ] },
+    { "id": "SRV-01", "name": "File & domain server", "type": "server", "os": "Windows Server 2019", "subnet": "SERVERS", "ip": "192.168.20.10", "criticality": 5,
+      "data": ["finance", "client-designs", "hr"],
+      "services": [ { "port": 445, "proto": "tcp", "name": "smb" }, { "port": 3389, "proto": "tcp", "name": "rdp" },
+                    { "port": 88, "proto": "tcp", "name": "kerberos" }, { "port": 389, "proto": "tcp", "name": "ldap" }, { "port": 53, "proto": "udp", "name": "dns" } ] },
+    { "id": "NAS-01", "name": "Backup NAS", "type": "nas", "os": "Synology DSM 7", "subnet": "SERVERS", "ip": "192.168.20.20", "criticality": 4,
+      "data": ["backups"],
+      "services": [ { "port": 445, "proto": "tcp", "name": "smb" }, { "port": 5001, "proto": "tcp", "name": "https-admin" } ] },
+    { "id": "WS-01", "name": "Workstation 1 (Owner)", "type": "workstation", "os": "Windows 11", "subnet": "USERS", "user": "Priya (owner, local admin)", "admin": true, "criticality": 4,
+      "data": ["finance"], "services": [ { "port": 445, "proto": "tcp", "name": "smb" }, { "port": 3389, "proto": "tcp", "name": "rdp" } ] },
+    { "id": "WS-02", "name": "Workstation 2 (Accounts)", "type": "workstation", "os": "Windows 10", "subnet": "USERS", "user": "Dev (accounts)", "criticality": 3,
+      "data": ["finance"], "services": [ { "port": 445, "proto": "tcp", "name": "smb" } ] },
+    { "id": "WS-03", "name": "Workstation 3 (Design)", "type": "workstation", "os": "macOS 14", "subnet": "USERS", "user": "Sam (designer)", "criticality": 2,
+      "services": [ { "port": 22, "proto": "tcp", "name": "ssh" } ] },
+    { "id": "WS-04", "name": "Workstation 4 (Design)", "type": "workstation", "os": "Windows 11", "subnet": "USERS", "user": "Lee (designer)", "criticality": 2,
+      "services": [ { "port": 445, "proto": "tcp", "name": "smb" } ] },
+    { "id": "WS-05", "name": "Workstation 5 (Sales)", "type": "workstation", "os": "Windows 10", "subnet": "USERS", "user": "Ana (sales)", "criticality": 2,
+      "services": [ { "port": 445, "proto": "tcp", "name": "smb" }, { "port": 3389, "proto": "tcp", "name": "rdp" } ] },
+    { "id": "WS-06", "name": "Workstation 6 (Intern)", "type": "workstation", "os": "Windows 10", "subnet": "USERS", "user": "Jo (intern)", "criticality": 1,
+      "services": [ { "port": 445, "proto": "tcp", "name": "smb" } ] },
+    { "id": "PRN-01", "name": "Network printer", "type": "printer", "os": "Printer firmware", "subnet": "IOT", "ip": "192.168.30.5", "criticality": 1,
+      "services": [ { "port": 9100, "proto": "tcp", "name": "jetdirect" }, { "port": 80, "proto": "tcp", "name": "http" } ] },
+    { "id": "CAM-01", "name": "IP camera", "type": "camera", "os": "Embedded Linux", "subnet": "IOT", "ip": "192.168.30.6", "criticality": 1,
+      "services": [ { "port": 80, "proto": "tcp", "name": "http" }, { "port": 554, "proto": "tcp", "name": "rtsp" }, { "port": 23, "proto": "tcp", "name": "telnet" } ] },
+    { "id": "AP-01", "name": "Wi-Fi access point", "type": "ap", "os": "AP firmware", "subnet": "MGMT", "ip": "192.168.99.3", "criticality": 2,
+      "services": [ { "port": 443, "proto": "tcp", "name": "https-admin" } ] }
+  ]
+}

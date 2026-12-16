@@ -1,0 +1,18 @@
+{
+  "id": "smb-worm",
+  "name": "Self-propagating SMB worm (WannaCry-style)",
+  "family": "worm",
+  "description": "An infected visitor laptop brings a worm onto the LAN. It scans for TCP/445 and exploits MS17-010 / SMBGhost on every reachable Windows host, then encrypts. No operator, no C2 needed.",
+  "objective": "encrypt",
+  "known": true,
+  "evasion": 0.1,
+  "stealth": 0.15,
+  "signatures": ["wannacry", "ms17-010", "eternalblue", "mssecsvc"],
+  "stages": [
+    { "action": "removable_media", "technique": "T1091", "name": "Infected laptop / USB connects to the LAN", "vector": "visitor laptop on the office LAN", "targets": "type:workstation" },
+    { "action": "execute", "technique": "T1204.002", "name": "Worm service starts" },
+    { "action": "discovery", "technique": "T1046", "name": "Scan local subnets for TCP/445", "ports": [445] },
+    { "action": "lateral_movement", "technique": "T1210", "name": "Exploit SMB on neighbours", "method": "exploit", "port": 445, "targets": "endpoints", "waves": 5, "duration": 30 },
+    { "action": "impact", "technique": "T1486", "name": "Encrypt files", "effect": "encrypt" }
+  ]
+}

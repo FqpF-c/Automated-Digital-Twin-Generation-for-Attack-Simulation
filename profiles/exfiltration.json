@@ -1,0 +1,18 @@
+{
+  "id": "insider-exfil",
+  "name": "Insider data exfiltration to cloud storage",
+  "family": "insider",
+  "description": "A departing employee uses their own valid account to copy finance, HR and client files from the file server and uploads them to a personal cloud drive.",
+  "objective": "exfiltrate",
+  "known": false,
+  "evasion": 0.5,
+  "stealth": 0.7,
+  "livingOffTheLand": true,
+  "signatures": ["dropbox upload", "7z a -p"],
+  "stages": [
+    { "action": "valid_account", "technique": "T1078", "name": "Insider logs in normally", "targets": "WS-06" },
+    { "action": "collection", "technique": "T1039", "name": "Copy data from network shares" },
+    { "action": "collection", "technique": "T1560.001", "name": "Archive with 7-Zip and a password" },
+    { "action": "exfiltration", "technique": "T1567.002", "name": "Upload to a personal cloud drive", "port": 443, "destination": "cloud-storage", "volumeMB": 4200 }
+  ]
+}

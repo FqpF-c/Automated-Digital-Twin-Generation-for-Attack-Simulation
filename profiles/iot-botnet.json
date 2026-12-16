@@ -1,0 +1,18 @@
+{
+  "id": "iot-botnet",
+  "name": "Mirai-style IoT botnet",
+  "family": "botnet",
+  "description": "Internet scanners log in to exposed IoT devices with factory default telnet passwords, enlist them in a DDoS botnet and try to pivot into the office LAN.",
+  "objective": "disrupt",
+  "known": true,
+  "evasion": 0.15,
+  "stealth": 0.2,
+  "signatures": ["mirai", "busybox telnet"],
+  "stages": [
+    { "action": "exploit_public", "technique": "T1078.001", "name": "Telnet login with default credentials", "ports": [23, 80], "targets": "type:camera,type:printer,type:iot" },
+    { "action": "c2", "technique": "T1571", "name": "Join botnet C2 on a non-standard port", "port": 48101, "channel": "ip", "required": true },
+    { "action": "discovery", "technique": "T1046", "name": "Scan the LAN for more targets", "ports": [23, 445] },
+    { "action": "lateral_movement", "technique": "T1210", "name": "Pivot to Windows hosts over SMB", "method": "exploit", "port": 445, "targets": "endpoints", "waves": 2 },
+    { "action": "impact", "technique": "T1498", "name": "Launch DDoS against a third party", "effect": "ddos", "port": 80 }
+  ]
+}

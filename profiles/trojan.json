@@ -1,0 +1,23 @@
+{
+  "id": "phishing-rat",
+  "name": "Phishing-delivered RAT / info-stealer (Emotet-style)",
+  "family": "trojan",
+  "description": "Link in an email downloads a PowerShell loader. The trojan persists, steals browser passwords, maps file shares with them and quietly ships data out over its C2 channel.",
+  "objective": "exfiltrate",
+  "known": false,
+  "evasion": 0.55,
+  "stealth": 0.6,
+  "livingOffTheLand": true,
+  "signatures": ["powershell -enc", "emotet"],
+  "iocs": { "domains": ["cdn-mail-sync.example"] },
+  "stages": [
+    { "action": "phishing", "technique": "T1566.002", "name": "Shipping-notice email with link", "vector": "link", "targets": "type:workstation", "clickRate": 0.4 },
+    { "action": "execute", "technique": "T1059.001", "name": "PowerShell download cradle" },
+    { "action": "persistence", "technique": "T1547.001", "name": "Run-key persistence" },
+    { "action": "c2", "technique": "T1071.001", "name": "Low-and-slow HTTPS beacon", "port": 443, "domainReputation": "new", "required": true },
+    { "action": "credential_access", "technique": "T1555.003", "name": "Steal saved browser passwords", "requiresAdmin": false },
+    { "action": "lateral_movement", "technique": "T1021.002", "name": "Map file shares with stolen passwords", "method": "credentials", "port": 445, "targets": "type:server,type:nas", "waves": 1 },
+    { "action": "collection", "technique": "T1039", "name": "Collect finance and HR documents" },
+    { "action": "exfiltration", "technique": "T1041", "name": "Exfiltrate over the C2 channel", "port": 443, "volumeMB": 850 }
+  ]
+}

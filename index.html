@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Digital Twin Attack Simulator</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 2 4 7v8c0 7 5 13 12 15 7-2 12-8 12-15V7z' fill='%235eead4'/></svg>" />
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+
+    <header class="topbar">
+      <div class="brand">
+        <svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><path d="M16 2 4 7v8c0 7 5 13 12 15 7-2 12-8 12-15V7z" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="m11 16 4 4 7-8" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>
+        <div>
+          <h1>Digital Twin Attack Simulator</h1>
+          <p id="twin-name">Loading twin…</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button class="ghost" id="btn-toggle-left" title="Show or hide the twin and defence panel">Twin &amp; defences</button>
+        <button class="ghost" id="btn-links" aria-pressed="true" title="Show network links">Network links</button>
+        <button class="ghost" id="btn-bloom" aria-pressed="true" title="Glow effect">Glow</button>
+        <button class="ghost" id="btn-reset-view" title="Reset camera">Reset view</button>
+        <button class="ghost" id="btn-toggle-right" title="Show or hide the attack panel">Attack &amp; results</button>
+      </div>
+    </header>
+
+    <aside class="panel left" id="left-panel">
+      <nav class="tabs" role="tablist">
+        <button role="tab" data-tab="twin" class="active">Twin</button>
+        <button role="tab" data-tab="defences">Defences</button>
+        <button role="tab" data-tab="custom">Custom controls</button>
+      </nav>
+      <div class="panel-body" id="left-body"></div>
+    </aside>
+
+    <aside class="panel right" id="right-panel">
+      <nav class="tabs" role="tablist">
+        <button role="tab" data-tab="attack" class="active">Attack</button>
+        <button role="tab" data-tab="results">Results</button>
+        <button role="tab" data-tab="log">Event log</button>
+      </nav>
+      <div class="panel-body" id="right-body"></div>
+    </aside>
+
+    <div class="legend" id="legend"></div>
+
+    <footer class="player" id="player">
+      <div class="player-row">
+        <button id="btn-play" class="primary" title="Run / pause">▶ Run</button>
+        <button id="btn-step" title="Next event">Step</button>
+        <button id="btn-reset" title="Reset the office">Reset</button>
+        <label class="speed">Speed <input type="range" id="speed" min="0.25" max="4" step="0.25" value="1" /></label>
+        <input type="range" id="scrub" min="0" max="0" value="0" title="Scrub through the timeline" />
+        <span class="clock" id="clock">T+0:00</span>
+      </div>
+      <div class="now" id="now">Choose an attack profile and press Run. Click any device in the office to inspect it.</div>
+    </footer>
+
+    <div class="device-card hidden" id="device-card"></div>
+    <div class="tooltip hidden" id="tooltip"></div>
+    <div class="modal hidden" id="modal"><div class="modal-box"><div id="modal-body"></div></div></div>
+    <div class="toasts" id="toasts"></div>
+    <div class="loading" id="loading">Loading 3D office…</div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

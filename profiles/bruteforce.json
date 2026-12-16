@@ -1,0 +1,19 @@
+{
+  "id": "rdp-bruteforce",
+  "name": "RDP brute force → hands-on-keyboard intrusion",
+  "family": "intrusion",
+  "description": "Internet-wide scanners find the forwarded Remote Desktop port, guess a weak password, then the intruder dumps credentials, moves laterally over RDP and creates a backdoor account.",
+  "objective": "access",
+  "known": false,
+  "evasion": 0.2,
+  "stealth": 0.3,
+  "livingOffTheLand": true,
+  "signatures": ["mstsc", "hydra", "crowbar"],
+  "stages": [
+    { "action": "brute_force", "technique": "T1110.001", "name": "Password guessing against exposed RDP", "port": 3389, "targets": "exposed", "account": "admin", "duration": 240 },
+    { "action": "discovery", "technique": "T1087.002", "name": "Enumerate domain accounts", "ports": [3389, 445] },
+    { "action": "credential_access", "technique": "T1003.001", "name": "Dump credentials with admin session", "requiresAdmin": true },
+    { "action": "lateral_movement", "technique": "T1021.001", "name": "RDP to workstations with stolen admin password", "method": "credentials", "port": 3389, "targets": "endpoints", "waves": 2 },
+    { "action": "impact", "technique": "T1136.001", "name": "Create backdoor admin accounts", "effect": "account" }
+  ]
+}
