@@ -1,88 +1,79 @@
 import { esc, fmtTime } from './util.js';
 import { attackUrl } from '../sim/mitre.js';
-import { STATUS_COLORS } from '../scene/office.js';
+import { STATUS_COLORS } from './theme.js';
 
-const OUTCOME_BADGE = { success: 'red', blocked: 'green', detected: 'amber', failed: 'green', 'not-reached': '' };
-const OUTCOME_TEXT = { success: 'attacker succeeded', blocked: 'blocked', detected: 'detected', failed: 'failed', 'not-reached': 'not reached' };
+const OUTCOME_TEXT = { success: 'Succeeded', blocked: 'Blocked', detected: 'Detected', failed: 'Failed', 'not-reached': 'Not reached' };
+const OBJECTIVE_TEXT = { encrypt: 'encrypt files', exfiltrate: 'steal data', disrupt: 'disrupt service', access: 'gain access' };
+const STATUS_TEXT = { clean: 'Untouched', blocked: 'Attack blocked', compromised: 'Compromised', detected: 'Attack detected', contained: 'Isolated', encrypted: 'Files encrypted', impacted: 'Data accessed' };
+const outcome = (o) => `<span class="outcome o-${o}">${OUTCOME_TEXT[o] || o}</span>`;
+const fact = (k, v, tone = '') => `<div><dt>${k}</dt><dd class="${tone}">${v}</dd></div>`;
+const scoreTone = (n) => (n >= 75 ? 'o-good' : n >= 50 ? 'o-warn' : 'o-bad');
 
-export function scoreRing(score, grade) {
-  const r = 30;
-  const c = 2 * Math.PI * r;
-  const color = score >= 75 ? '#22c55e' : score >= 50 ? '#f59e0b' : '#ef4444';
-  return `<svg width="78" height="78" viewBox="0 0 78 78" role="img" aria-label="Score ${score}">
-    <circle cx="39" cy="39" r="${r}" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="7"/>
-    <circle cx="39" cy="39" r="${r}" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round"
-      stroke-dasharray="${(c * score) / 100} ${c}" transform="rotate(-90 39 39)"/>
-    <text x="39" y="37" text-anchor="middle" fill="#fff" font-size="18" font-weight="700">${score}</text>
-    <text x="39" y="53" text-anchor="middle" fill="${color}" font-size="12" font-weight="700">${grade}</text></svg>`;
-}
-
-export function renderReport(sim, { twin, mc, compare }) {
-  if (!sim) {
-    return `<p class="muted">Run a simulation from the <b>Attack</b> tab to see which defences held, what was compromised and what to fix.</p>${mc ? renderMc(mc, twin) : ''}${compare ? renderCompare(compare) : ''}`;
-  }
+export function renderReport(sim, { twin, mc, compare, stale }) {
+  if (!sim) return '<p class="empty">Run a simulation to see what was compromised, which defences held and what to fix first.</p>';
   const r = sim.report;
   const m = r.metrics;
   const maxEff = Math.max(1, ...r.effectiveness.map((e) => e.blocked + e.detected + e.contained));
+  const encrypted = m.encrypted ? `${m.encrypted} of ${m.devices} devices, ${m.recoverable ? 'restorable' : 'no clean backup'}` : 'None';
   return `
-    <div class="score">${scoreRing(r.score, r.grade)}<div><div class="muted">Resilience score</div><div class="verdict">${esc(r.verdict)}</div></div></div>
-    <h2>Impact</h2>
-    <div class="stat-grid">
-      <div class="stat"><b style="color:${m.compromised ? '#f87171' : '#86efac'}">${m.compromised}/${m.devices}</b><span>compromised</span></div>
-      <div class="stat"><b>${m.detected}</b><span>detected</span></div>
-      <div class="stat"><b>${m.contained}</b><span>isolated</span></div>
-      <div class="stat"><b>${m.encrypted}</b><span>encrypted${m.recoverable === true ? ' (restorable)' : m.recoverable === false ? ' (no backup)' : ''}</span></div>
-      <div class="stat"><b>${m.exfiltrated ? 'Yes' : 'No'}</b><span>data stolen</span></div>
-      <div class="stat"><b>${m.blockedAttempts}</b><span>attempts blocked</span></div>
-      <div class="stat"><b>${fmtTime(m.timeToDetect)}</b><span>time to detect</span></div>
-      <div class="stat"><b>${fmtTime(m.timeToContain)}</b><span>time to contain</span></div>
-      <div class="stat"><b>${m.objectiveAchieved ? '<span style="color:#f87171">Reached</span>' : '<span style="color:#86efac">Denied</span>'}</b><span>attacker goal (${esc(m.objective)})</span></div>
-    </div>
-    <h2>Kill chain</h2>
-    <ol class="chain">${r.stageOutcomes.map((s) => `<li class="${s.outcome}"><div>${esc(s.name)} <span class="badge ${OUTCOME_BADGE[s.outcome]}">${OUTCOME_TEXT[s.outcome]}</span></div><div class="tech">${esc(s.technique || '')} · ${esc(s.action)}</div></li>`).join('')}</ol>
-    <h2>What stopped what</h2>
-    ${r.effectiveness.length ? r.effectiveness.map((e) => `
-      <div class="eff-row"><span>${esc(e.name)}</span><span class="muted">${[e.blocked && `${e.blocked} blocked`, e.detected && `${e.detected} detected`, e.contained && `${e.contained} isolated`].filter(Boolean).join(' · ')}</span>
-      <div class="bar"><i style="width:${((e.blocked + e.detected + e.contained) / maxEff) * 100}%"></i></div></div>`).join('') : '<p class="muted">No control interfered with the attack.</p>'}
-    <h2>Recommendations</h2>
-    ${r.recommendations.length ? r.recommendations.map((x) => `
-      <div class="card rec ${x.priority}"><div class="row between"><b>${esc(x.title)}</b><span class="badge ${x.priority === 'high' ? 'red' : x.priority === 'low' ? 'blue' : 'amber'}">${x.priority}</span></div>
-      <p class="muted">${esc(x.detail)}</p>${x.apply ? `<button class="small" data-apply-rec="${esc(x.id)}">Apply: ${esc(x.defenceName)}</button>` : ''}</div>`).join('') : '<p class="muted">Nothing to add for this scenario. Try a stronger attack or run the Monte Carlo validation.</p>'}
-    <h2>MITRE ATT&amp;CK techniques</h2>
-    <table class="tech"><tr><th>Technique</th><th>Tactic</th><th>Result</th></tr>
-      ${r.techniques.map((t) => `<tr><td>${attackUrl(t.id) ? `<a href="${attackUrl(t.id)}" target="_blank" rel="noopener">${esc(t.id)}</a>` : esc(t.id)} ${esc(t.name)}</td><td class="muted">${esc(t.tacticName)}</td><td><span class="badge ${OUTCOME_BADGE[t.outcome] || ''}">${OUTCOME_TEXT[t.outcome] || t.outcome}</span></td></tr>`).join('')}
-    </table>
-    <h2>Devices</h2>
-    ${Object.values(sim.devices).map((h) => {
-      const d = twin.devices.find((x) => x.id === h.id);
-      const st = h.encrypted ? 'encrypted' : h.finalStatus;
-      return `<div class="row" style="margin-bottom:3px"><span class="dot" style="background:${STATUS_COLORS[st] || '#999'}"></span><span class="grow">${esc(h.id)} <span class="dim">${esc(d?.name || '')}</span></span><span class="muted">${esc(st)}</span></div>`;
-    }).join('')}
+    ${stale ? '<div class="note">These results are from your previous setup. <button id="run-again" style="margin-top:7px;display:block">Run again</button></div>' : ''}
+    <div class="score"><div><div class="num ${scoreTone(r.score)}">${r.score}<small> / 100</small></div><div class="grade">Resilience, grade ${r.grade}</div></div><div>${esc(r.verdict)}</div></div>
     ${mc ? renderMc(mc, twin) : ''}
     ${compare ? renderCompare(compare) : ''}
-    <div class="row wrap" style="margin-top:14px"><button class="small" id="dl-report-md">Download report (.md)</button><button class="small" id="dl-report-json">Download raw results (.json)</button></div>`;
+    ${mc || compare ? '<h2>This run</h2>' : ''}
+    <dl class="facts">
+      ${fact(`Attacker's goal: ${esc(OBJECTIVE_TEXT[m.objective] || m.objective)}`, m.objectiveAchieved ? 'Reached' : 'Denied', m.objectiveAchieved ? 'o-bad' : 'o-good')}
+      ${fact('Devices compromised', `${m.compromised} of ${m.devices}`, m.compromised ? 'o-bad' : '')}
+      ${fact('Files encrypted', encrypted, m.encrypted ? 'o-bad' : '')}
+      ${fact('Data stolen', m.exfiltrated ? 'Yes' : 'No', m.exfiltrated ? 'o-bad' : '')}
+      ${fact('Attempts blocked', m.blockedAttempts)}
+      ${fact('Time to detect', !m.compromised ? 'No foothold' : m.timeToDetect === null ? 'Never detected' : fmtTime(m.timeToDetect))}
+      ${fact('Time to contain', !m.compromised ? 'No foothold' : m.timeToContain === null ? 'Never contained' : fmtTime(m.timeToContain))}
+    </dl>
+    ${m.encrypted > m.compromised ? '<p class="muted" style="margin-top:8px">More devices are encrypted than compromised because shared drives can be encrypted over the network.</p>' : ''}
+    <h2>What to fix first</h2>
+    ${r.recommendations.length ? `<div class="list">${r.recommendations.map((x) => `
+      <div class="rec"><header><span>${esc(x.title)}</span><span class="outcome ${x.priority === 'high' ? 'o-bad' : x.priority === 'medium' ? 'o-warn' : 'o-not-reached'}">${x.priority[0].toUpperCase()}${x.priority.slice(1)}</span></header>
+      <p>${esc(x.detail)}</p>${x.apply ? `<button data-apply-rec="${esc(x.id)}">Turn on ${esc(x.defenceName.split(' (')[0])}</button>` : ''}</div>`).join('')}</div>` : '<p class="muted">Nothing to add for this attack. Try another one, or repeat this one 300 times.</p>'}
+    <h2>How far the attack got</h2>
+    <ol class="chain">${r.stageOutcomes.map((s) => `<li class="${s.outcome}"><span>${esc(s.name)}</span>${outcome(s.outcome)}</li>`).join('')}</ol>
+    <h2>Which controls worked</h2>
+    ${r.effectiveness.length ? r.effectiveness.map((e) => `
+      <div class="meter"><span>${esc(e.name)}</span><span class="muted">${[e.blocked && `${e.blocked} blocked`, e.detected && `${e.detected} detected`, e.contained && `${e.contained} isolated`].filter(Boolean).join(', ')}</span>
+      <div class="bar"><i style="width:${((e.blocked + e.detected + e.contained) / maxEff) * 100}%"></i></div></div>`).join('') : '<p class="muted">No control interfered with the attack.</p>'}
+    <details class="first"><summary>MITRE ATT&amp;CK techniques (${r.techniques.length})</summary>
+      <table class="data"><tr><th>Technique</th><th class="n">Result</th></tr>
+      ${r.techniques.map((t) => `<tr><td>${attackUrl(t.id) ? `<a class="mono" href="${attackUrl(t.id)}" target="_blank" rel="noopener">${esc(t.id)}</a>` : esc(t.id)} ${esc(t.name)}<div class="muted">${esc(t.tacticName)}</div></td><td class="n">${outcome(t.outcome)}</td></tr>`).join('')}</table></details>
+    <details><summary>Devices after the attack</summary>
+      ${Object.values(sim.devices).map((h) => {
+        const d = twin.devices.find((x) => x.id === h.id);
+        const st = h.encrypted ? 'encrypted' : h.finalStatus;
+        return `<div class="item"><span class="dot" style="background:${STATUS_COLORS[st] || STATUS_COLORS.clean}"></span><span class="grow">${esc(h.id)} <span class="muted">${esc(d?.name || '')}</span></span><span class="muted">${esc(STATUS_TEXT[st] || st)}</span></div>`;
+      }).join('')}</details>
+    <div class="btn-row" style="margin-top:16px"><button id="dl-report-md">Download report</button><button id="dl-report-json">Download raw data</button></div>`;
 }
 
 export function renderMc(mc, twin) {
-  return `<h2>Monte Carlo validation (${mc.runs} runs)</h2>
-    <div class="stat-grid">
-      <div class="stat"><b>${mc.meanScore}</b><span>mean score</span></div>
-      <div class="stat"><b>${mc.p10}–${mc.p90}</b><span>P10–P90 score</span></div>
-      <div class="stat"><b style="color:${mc.objectiveRate > 0.5 ? '#f87171' : mc.objectiveRate > 0.1 ? '#fcd34d' : '#86efac'}">${Math.round(mc.objectiveRate * 100)}%</b><span>attacker success</span></div>
-      <div class="stat"><b>${Math.round(mc.detectionRate * 100)}%</b><span>runs detected</span></div>
-      <div class="stat"><b>${fmtTime(mc.meanTimeToDetect)}</b><span>mean time to detect</span></div>
-    </div>
-    <p class="muted" style="margin-top:8px">Chance each device is compromised:</p>
+  const pct = (x) => `${Math.round(x * 100)}%`;
+  return `<h2>Repeated ${mc.runs} times</h2>
+    <dl class="facts">
+      ${fact('Attacker succeeds', `${pct(mc.objectiveRate)} of runs`, mc.objectiveRate > 0.5 ? 'o-bad' : mc.objectiveRate > 0.1 ? 'o-warn' : 'o-good')}
+      ${fact('Average score', mc.meanScore)}
+      ${fact('Middle 80% of scores', `${mc.p10} to ${mc.p90}`)}
+      ${fact('Attack detected', `${pct(mc.detectionRate)} of runs`)}
+      ${fact('Average time to detect', mc.meanTimeToDetect === null ? 'No detections' : fmtTime(mc.meanTimeToDetect))}
+    </dl>
+    <h2>Chance of each device being compromised</h2>
     ${twin.devices.map((d) => {
       const p = mc.perDevice[d.id]?.compromised || 0;
-      return `<div class="prob"><span>${esc(d.id)}</span><div class="bar"><i style="width:${p * 100}%"></i></div><span class="muted">${Math.round(p * 100)}%</span></div>`;
+      return `<div class="prob"><span>${esc(d.id)}</span><div class="bar"><i style="width:${p * 100}%"></i></div><span>${pct(p)}</span></div>`;
     }).join('')}`;
 }
 
 export function renderCompare(rows) {
-  return `<h2>Defence configurations compared</h2>
-    <table class="tech"><tr><th>Configuration</th><th>Mean score</th><th>Attacker success</th></tr>
-    ${rows.map((r) => `<tr${r.current ? ' style="background:rgba(94,234,212,.08)"' : ''}><td>${esc(r.name)}${r.current ? ' <span class="badge teal">current</span>' : ''}</td><td>${r.meanScore}</td><td>${Math.round(r.objectiveRate * 100)}%</td></tr>`).join('')}</table>`;
+  return `<h2>Presets against this attack</h2>
+    <table class="data"><tr><th>Defences</th><th class="n">Score</th><th class="n">Attacker wins</th></tr>
+    ${rows.map((r) => `<tr class="${r.current ? 'current' : ''}"><td>${esc(r.name.split(' (')[0])}</td><td class="n">${r.meanScore}</td><td class="n">${Math.round(r.objectiveRate * 100)}%</td></tr>`).join('')}</table>`;
 }
 
 export function reportMarkdown(sim, { twin, defences, mc, compare, defenceNames }) {

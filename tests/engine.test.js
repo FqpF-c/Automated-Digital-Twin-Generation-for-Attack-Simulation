@@ -123,3 +123,22 @@ test('a custom endpoint agent with no target list protects every endpoint', () =
   assert.ok(r.events.some((e) => e.by === 'edr-test'));
   assert.equal(r.report.metrics.encrypted, 0);
 });
+
+test('Monte Carlo time to detect uses the same definition as the report', () => {
+  for (const name of ['bruteforce', 'ransomware', 'worm']) {
+    const input = { twin, profile: profile(name), defences: PRESETS.hardened.build(), options: { seed: 3 } };
+    const runs = 60;
+    const delays = [];
+    let detected = 0;
+    for (let i = 0; i < runs; i++) {
+      const r = simulate({ ...input, options: { seed: 3 * 7919 + i } });
+      if (r.firstDetection !== null) detected++;
+      if (r.firstCompromise !== null && r.firstDetection !== null) delays.push(r.report.metrics.timeToDetect);
+    }
+    const mc = monteCarlo(input, runs);
+    const mean = delays.length ? Math.round(delays.reduce((a, b) => a + b, 0) / delays.length) : null;
+    assert.equal(mc.meanTimeToDetect, mean, name);
+    assert.equal(mc.detectionRate, detected / runs, name);
+    assert.ok(mc.meanTimeToDetect === null || mc.meanTimeToDetect >= 0, name);
+  }
+});

@@ -1,9 +1,8 @@
 // Left panel: the generated twin, built-in defences and user-defined firewalls / IDS / IPS.
-import { esc, download, pickFile, editJson, toast } from './util.js';
-import { TYPE_LABEL } from '../twin/generator.js';
+import { esc, download, pickFile, editJson, toast, renderInto, markTab, ICONS } from './util.js';
+import { STATUS_COLORS, STATUS_LABEL } from './theme.js';
 import { nmapXmlToConfig } from '../twin/nmap.js';
-import { DEFENCES, DEFENCE_BY_ID, PRESETS, CUSTOM_KINDS, validateCustomDefence } from '../sim/defences.js';
-import { STATUS_COLORS } from '../scene/office.js';
+import { DEFENCES, DEFENCE_BY_ID, PRESETS, matchPreset, CUSTOM_KINDS, validateCustomDefence } from '../sim/defences.js';
 
 const BEHAVIOURS_NET = ['any', 'scan', 'exploit', 'lateral', 'bruteforce', 'c2', 'exfiltration', 'ddos'];
 const BEHAVIOURS_HOST = ['any', 'execute', 'credential_access', 'persistence', 'privilege_escalation', 'encryption', 'collection'];
@@ -17,65 +16,60 @@ export function createLeftPanel(app) {
     b.onclick = () => {
       if (tab !== b.dataset.tab) body.scrollTop = 0;
       tab = b.dataset.tab;
-      document.querySelectorAll('#left-panel .tabs button').forEach((x) => x.classList.toggle('active', x === b));
+      markTab('left-panel', tab);
       render();
     };
   });
 
   function render() {
-    if (tab === 'twin') body.innerHTML = twinHtml();
-    else if (tab === 'defences') body.innerHTML = defencesHtml();
-    else body.innerHTML = customHtml();
+    renderInto(body, tab === 'twin' ? twinHtml() : tab === 'defences' ? defencesHtml() : customHtml());
   }
 
-  // ------------------------------------------------------------------ twin
+  // ------------------------------------------------------------------ network
   function twinHtml() {
     const t = app.twin;
     const s = t.summary;
-    const warn = app.twinWarnings.length ? `<div class="card" style="border-color:rgba(245,158,11,.45)"><b>Warnings</b><ul style="margin:4px 0 0 16px;padding:0" class="muted">${app.twinWarnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>` : '';
+    const plural = (n, one, many) => (n === 1 ? one : many);
     return `
-      <p class="muted">${esc(t.description || 'Digital twin generated from the network configuration.')}</p>
-      <div class="stat-grid">
-        <div class="stat"><b>${s.devices}</b><span>devices</span></div>
-        <div class="stat"><b>${s.subnets}</b><span>subnets / VLANs</span></div>
-        <div class="stat"><b style="color:${s.vulnerabilities ? '#fcd34d' : '#86efac'}">${s.vulnerabilities}</b><span>known weaknesses</span></div>
+      <div class="summary">
+        <div><b>${s.devices}</b>${plural(s.devices, 'device', 'devices')}</div>
+        <div><b>${s.subnets}</b>${plural(s.subnets, 'subnet', 'subnets')}</div>
+        <div><b>${s.vulnerabilities}</b>known ${plural(s.vulnerabilities, 'weakness', 'weaknesses')}</div>
       </div>
-      ${s.exposedServices.length ? `<p class="muted" style="margin-top:8px">Exposed to the internet: ${s.exposedServices.map((x) => `<span class="badge red">${esc(x)}</span>`).join(' ')}</p>` : ''}
-      ${warn}
-      <div class="device-list">
+      ${s.exposedServices.length ? `<div class="note bad">Reachable from the internet: <b class="mono">${s.exposedServices.map(esc).join(', ')}</b></div>` : ''}
+      ${app.twinWarnings.length ? `<div class="note">Check this network<ul>${app.twinWarnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}
       ${t.subnets.map((sn) => `
-        <div class="subnet-title"><span>${esc(sn.name || sn.id)}</span><span class="mono">${esc(sn.cidr)} · VLAN ${esc(sn.vlan ?? '-')}</span></div>
-        ${sn.hosts.map((id) => {
+        <div class="group"><span>${esc(sn.name || sn.id)}</span><span class="mono">${esc(sn.cidr)}</span></div>
+        <div class="list">${sn.hosts.map((id) => {
           const d = t.devices.find((x) => x.id === id);
-          const st = app.scene.visualStatus(id);
           const mapped = app.scene.deviceToSlot[id];
-          return `<div class="dev ${app.selected === id ? 'sel' : ''}" data-dev="${esc(id)}" title="${mapped ? 'Click to inspect' : 'Not shown in the 3D office (no free slot of this type)'}">
-            <span class="dot" style="background:${STATUS_COLORS[mapped ? st : 'unmapped']}"></span>
-            <span><b>${esc(id)}</b> <span class="dim">${esc(d.name)}</span></span>
-            <span class="ip">${esc(d.ip || '')}</span></div>`;
-        }).join('')}`).join('')}
-      </div>
-      <h2>Generate a twin</h2>
-      <p class="muted">The office is rebuilt automatically from a config file. Devices are matched to the desks, rack and peripherals in the 3D model by id, then by type.</p>
-      <div class="row wrap">
-        <button class="small" id="twin-edit">Edit config</button>
-        <button class="small" id="twin-load">Load config (.json)</button>
-        <button class="small" id="twin-nmap">Import nmap scan (.xml)</button>
-        <button class="small" id="twin-export">Export config</button>
-        <button class="small" id="twin-reset">Restore sample office</button>
+          const st = mapped ? app.scene.visualStatus(id) : 'unmapped';
+          return `<button class="item dev ${app.selected === id ? 'sel' : ''}" data-dev="${esc(id)}" title="${mapped ? `${esc(d.ip || 'No address')}, ${esc(STATUS_LABEL[st].toLowerCase())}` : 'Simulated, but there is no free place for it in the 3D office'}">
+            <span class="dot" style="background:${STATUS_COLORS[st]}"></span><span class="id">${esc(id)}</span>
+            <span class="name grow">${esc(d.name)}</span></button>`;
+        }).join('')}</div>`).join('')}
+      <h2>Use a different network</h2>
+      <p class="muted">The twin is rebuilt from a config file or an nmap scan of a network you are allowed to test.</p>
+      <div class="btn-row">
+        <button id="twin-nmap">Import nmap scan</button>
+        <button id="twin-load">Load config</button>
+        <button id="twin-edit">Edit config</button>
+        <button id="twin-export">Export config</button>
+        <button id="twin-reset">Restore sample office</button>
       </div>`;
   }
 
   // ------------------------------------------------------------------ defences
   function defencesHtml() {
-    const st = app.defences;
     const cats = [...new Set(DEFENCES.map((d) => d.category))];
-    const on = Object.values(st).filter((x) => x.enabled).length;
+    const on = Object.values(app.defences).filter((x) => x.enabled).length;
+    const active = matchPreset(app.defences);
+    const short = { none: 'None', typical: 'Typical', recommended: 'Recommended', hardened: 'Hardened' };
     return `
-      <p class="muted">${on} of ${DEFENCES.length} built-in controls active. Start from a preset, then switch individual controls on or off. Host controls can be limited to chosen devices.</p>
-      <div class="row wrap">${Object.entries(PRESETS).map(([id, p]) => `<button class="small" data-preset="${id}" title="${esc(p.name)}">${esc(p.name.split(' (')[0])}</button>`).join('')}</div>
-      ${cats.map((cat) => `<div class="cat">${esc(cat)}</div>${DEFENCES.filter((d) => d.category === cat).map(defHtml).join('')}`).join('')}
-      <div class="row wrap" style="margin-top:10px"><button class="small" id="def-export">Export defences</button><button class="small" id="def-import">Import defences</button></div>`;
+      <div class="seg" role="group" aria-label="Defence preset">${Object.entries(PRESETS).map(([id, p]) => `<button data-preset="${id}" aria-pressed="${id === active}" title="${esc(p.name)}">${esc(short[id] || p.name)}</button>`).join('')}</div>
+      <p class="muted" style="margin-top:9px">${active ? esc(PRESETS[active].name) : 'Your own mix'}: ${on} of ${DEFENCES.length} controls on.</p>
+      ${cats.map((cat) => `<div class="group">${esc(cat)}</div><div class="list">${DEFENCES.filter((d) => d.category === cat).map(defHtml).join('')}</div>`).join('')}
+      <div class="btn-row" style="margin-top:18px"><button id="def-import">Import defences</button><button id="def-export">Export defences</button></div>`;
   }
 
   function defHtml(d) {
@@ -83,21 +77,26 @@ export function createLeftPanel(app) {
     const open = openDefs.has(d.id);
     const params = Object.entries(d.params || {}).map(([k, p]) => {
       const v = s.params[k];
-      if (p.type === 'bool') return `<label><span>${esc(p.label)}</span><input type="checkbox" data-param="${d.id}.${k}" ${v ? 'checked' : ''}></label>`;
-      if (p.type === 'select') return `<label><span>${esc(p.label)}</span><select data-param="${d.id}.${k}">${p.options.map((o) => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
-      if (p.type === 'range') return `<label><span>${esc(p.label)}</span><input type="range" data-param="${d.id}.${k}" min="${p.min}" max="${p.max}" step="${p.step}" value="${v}"><b class="mono">${v}</b></label>`;
+      const key = `${d.id}.${k}`;
+      if (p.type === 'bool') return `<label class="field"><span>${esc(p.label)}</span><span><input type="checkbox" class="switch" data-param="${key}" ${v ? 'checked' : ''}></span></label>`;
+      if (p.type === 'select') return `<label class="field"><span>${esc(p.label)}</span><select data-param="${key}">${p.options.map((o) => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
+      if (p.type === 'range') return `<label class="field"><span>${esc(p.label)}</span><span class="inline"><input type="range" data-param="${key}" min="${p.min}" max="${p.max}" step="${p.step}" value="${v}" style="width:72px"><output class="mono">${v}</output></span></label>`;
       return '';
     }).join('');
     let targets = '';
+    let scope = '';
     if (d.scope === 'host') {
       const eligible = app.twin.devices.filter((x) => !d.appliesTo || d.appliesTo.includes(x.type));
       const all = s.enabled && s.targets === 'all';
-      targets = `<div style="margin-top:6px">Applies to: <span class="chip ${all ? 'on' : ''}" data-target-all="${d.id}">all eligible (${eligible.length})</span></div>
-        <div class="chips">${eligible.map((x) => `<span class="chip ${all || (s.enabled && Array.isArray(s.targets) && s.targets.includes(x.id)) ? 'on' : ''}" data-target="${d.id}" data-dev-id="${esc(x.id)}">${esc(x.id)}</span>`).join('')}</div>`;
+      if (s.enabled && Array.isArray(s.targets)) scope = `${s.targets.length} of ${eligible.length} devices`;
+      targets = `<div style="margin-top:10px">Runs on</div><div class="chips"><button class="chip ${all ? 'on' : ''}" aria-pressed="${all}" data-target-all="${d.id}">All ${eligible.length}</button>${eligible.map((x) => {
+        const isOn = all || (s.enabled && Array.isArray(s.targets) && s.targets.includes(x.id));
+        return `<button class="chip ${isOn ? 'on' : ''}" aria-pressed="${isOn}" data-target="${d.id}" data-dev-id="${esc(x.id)}">${esc(x.id)}</button>`;
+      }).join('')}</div>`;
     }
-    return `<div class="def ${s.enabled ? 'on' : ''}">
-      <div class="def-head" data-open="${d.id}"><input type="checkbox" data-enable="${d.id}" ${s.enabled ? 'checked' : ''} aria-label="Enable ${esc(d.name)}">
-        <span class="name">${esc(d.name)}</span><span class="badge">${d.scope === 'host' ? 'host' : 'network'}</span><span class="dim">${open ? '▾' : '▸'}</span></div>
+    return `<div class="def">
+      <div class="def-head"><input type="checkbox" class="switch" data-enable="${d.id}" ${s.enabled ? 'checked' : ''} aria-label="${esc(d.name)}">
+        <button class="item" data-open="${d.id}" aria-expanded="${open}"><span class="grow">${esc(d.name)}</span><span class="muted">${scope}</span><span class="chev">${ICONS.chevron}</span></button></div>
       ${open ? `<div class="def-body">${esc(d.description)}${params}${targets}</div>` : ''}
     </div>`;
   }
@@ -105,16 +104,16 @@ export function createLeftPanel(app) {
   // ------------------------------------------------------------------ custom controls
   function customHtml() {
     const list = app.custom;
+    const add = { firewall: 'Firewall', ids: 'IDS', ips: 'IPS', endpoint: 'Endpoint agent' };
     return `
-      <p class="muted">Add your own firewalls, IDS/IPS sensors and endpoint agents with real rules. They are evaluated before the built-in controls on every simulated connection and host action.</p>
-      <div class="row wrap">${Object.entries(CUSTOM_KINDS).map(([k, n]) => `<button class="small" data-add="${k}">+ ${esc(n)}</button>`).join('')}</div>
-      ${list.length ? list.map(customCard).join('') : '<p class="muted" style="margin-top:10px">No custom controls yet.</p>'}
-      <div class="row wrap" style="margin-top:10px"><button class="small" id="cust-import">Import (.json)</button><button class="small" id="cust-export">Export</button></div>
-      <details style="margin-top:10px"><summary class="muted">Selector and rule syntax</summary><div class="muted" style="font-size:12px;line-height:1.5">
-      Source and destination selectors: <span class="mono">any</span>, <span class="mono">INTERNET</span>, a device id such as <span class="mono">SRV-01</span>, <span class="mono">type:workstation</span> or <span class="mono">subnet:USERS</span>.<br>
-      Ports: <span class="mono">any</span>, <span class="mono">445</span> or <span class="mono">135-139,445</span>.<br>
-      Firewalls apply the first matching rule, then the default action. IDS raises alerts; IPS also blocks. Endpoint agents can alert, block or isolate the host.<br>
-      Signature fields match text in the attack profile's <span class="mono">signatures</span> and <span class="mono">iocs</span>.</div></details>`;
+      <p class="muted">Write your own rules. They are checked before the built-in controls.</p>
+      <div class="btn-row">${Object.entries(add).map(([k, n]) => `<button data-add="${k}">Add ${esc(n)}</button>`).join('')}</div>
+      ${list.length ? list.map(customCard).join('') : '<p class="empty" style="margin-top:14px">No custom controls yet. Add a firewall to try blocking traffic between two devices.</p>'}
+      <details class="first"><summary>Rule syntax</summary><div class="muted">
+        <p>Source and destination: <span class="mono">any</span>, <span class="mono">INTERNET</span>, a device such as <span class="mono">SRV-01</span>, <span class="mono">type:workstation</span> or <span class="mono">subnet:USERS</span>.</p>
+        <p>Ports: <span class="mono">any</span>, <span class="mono">445</span> or <span class="mono">135-139,445</span>.</p>
+        <p>A firewall applies its first matching rule, then the default action. An IDS only raises alerts; an IPS also blocks. Signatures match text in the attack profile.</p></div></details>
+      <div class="btn-row" style="margin-top:14px"><button id="cust-import">Import rules</button><button id="cust-export">Export rules</button></div>`;
   }
 
   function customCard(c, i) {
@@ -122,33 +121,32 @@ export function createLeftPanel(app) {
     const fw = c.kind === 'firewall';
     const host = c.kind === 'endpoint';
     const behaviours = host ? BEHAVIOURS_HOST : BEHAVIOURS_NET;
-    const sel = (key, opts, val) => `<select data-rule="${key}">${opts.map((o) => `<option ${o === val ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
+    const opts = (list, val) => list.map((o) => `<option value="${o}" ${o === val ? 'selected' : ''}>${o.replace(/_/g, ' ')}</option>`).join('');
     const rows = (c.rules || []).map((r, j) => {
       const k = `${i}.${j}`;
-      const del = `<button class="small ghost" data-del-rule="${k}" title="Delete rule">✕</button>`;
+      const sel = (label, key, list, val, cls = '') => `<label class="${cls}">${label}<select data-rule="${k}.${key}">${opts(list, val)}</select></label>`;
+      const text = (label, key, val, cls = '', extra = '') => `<label class="${cls}">${label}<input data-rule="${k}.${key}" value="${esc(val)}" ${extra}></label>`;
+      const top = `<div class="rule-top"><span>Rule ${j + 1}</span><button data-del-rule="${k}" aria-label="Delete rule ${j + 1}" title="Delete rule">${ICONS.close}</button></div>`;
       if (fw) {
-        return `<div class="rule"><div class="rule-line">${sel(`${k}.action`, ['allow', 'deny'], r.action)}${sel(`${k}.proto`, ['any', 'tcp', 'udp'], r.proto || 'any')}
-          <input data-rule="${k}.ports" value="${esc(r.ports ?? 'any')}" title="Ports" placeholder="ports">${del}</div>
-          <div class="rule-line"><span class="dim">from</span><input data-rule="${k}.src" value="${esc(r.src ?? 'any')}"><span class="dim">to</span><input data-rule="${k}.dst" value="${esc(r.dst ?? 'any')}"></div></div>`;
+        return `<div class="rule">${top}${sel('Action', 'action', ['allow', 'deny'], r.action)}${sel('Protocol', 'proto', ['any', 'tcp', 'udp'], r.proto || 'any')}${text('Ports', 'ports', r.ports ?? 'any')}
+          ${text('From', 'src', r.src ?? 'any', 'half')}${text('To', 'dst', r.dst ?? 'any', 'half')}</div>`;
       }
-      return `<div class="rule"><div class="rule-line"><input data-rule="${k}.name" value="${esc(r.name ?? '')}" placeholder="rule name">${del}</div>
-        <div class="rule-line">${sel(`${k}.behaviour`, behaviours, r.behaviour || 'any')}
-        ${host ? sel(`${k}.response`, ['alert', 'block', 'isolate'], r.response || 'block') : `<input data-rule="${k}.ports" value="${esc(r.ports ?? 'any')}" title="Ports" placeholder="ports">`}
-        <input data-rule="${k}.signature" value="${esc(r.signature ?? '')}" placeholder="signature" title="Optional text matched against the profile's signatures and IOCs">
-        <input data-rule="${k}.confidence" type="number" min="0" max="1" step="0.05" value="${r.confidence ?? 0.8}" title="Detection confidence 0 to 1"></div></div>`;
+      return `<div class="rule">${top}${text('Name', 'name', r.name ?? '', 'wide')}${sel('Behaviour', 'behaviour', behaviours, r.behaviour || 'any', 'half')}
+        ${host ? sel('Response', 'response', ['alert', 'block', 'isolate'], r.response || 'block', 'half') : text('Ports', 'ports', r.ports ?? 'any', 'half')}
+        ${text('Signature (optional)', 'signature', r.signature ?? '', 'half')}${text('Confidence, 0 to 1', 'confidence', r.confidence ?? 0.8, 'half', 'type="number" min="0" max="1" step="0.05"')}</div>`;
     }).join('');
-    return `<div class="card" style="margin-top:8px">
-      <div class="row"><input type="checkbox" data-cust-enable="${i}" ${c.enabled !== false ? 'checked' : ''} aria-label="Enable">
-        <input type="text" data-cust="${i}.name" value="${esc(c.name)}" class="grow"><span class="badge ${c.kind === 'ips' ? 'red' : c.kind === 'ids' ? 'amber' : c.kind === 'endpoint' ? 'blue' : 'teal'}">${esc(CUSTOM_KINDS[c.kind] || c.kind)}</span></div>
-      <div class="row wrap" style="margin-top:6px">
-        ${host ? '' : `<label class="muted inline">Placement <select data-cust="${i}.placement">${['perimeter', 'internal', 'host'].map((p) => `<option ${p === c.placement ? 'selected' : ''}>${p}</option>`).join('')}</select></label>`}
-        ${fw ? `<label class="muted inline">Default <select data-cust="${i}.defaultAction">${['allow', 'deny'].map((p) => `<option ${p === (c.defaultAction || 'allow') ? 'selected' : ''}>${p}</option>`).join('')}</select></label>` : ''}
-        ${host || c.placement === 'host' ? `<label class="muted inline">On <input type="text" data-cust="${i}.targets" value="${esc((c.targets || []).join(', '))}" placeholder="all endpoints" size="14"></label>` : ''}
+    return `<section class="control">
+      <header><input type="checkbox" class="switch" data-cust-enable="${i}" ${c.enabled !== false ? 'checked' : ''} aria-label="Enable ${esc(c.name)}">
+        <input type="text" data-cust="${i}.name" value="${esc(c.name)}" aria-label="Name"><span class="muted end">${esc(CUSTOM_KINDS[c.kind]?.split(' (')[0] || c.kind)}</span></header>
+      <div class="inner">
+        ${host ? '' : `<label class="field"><span>Placement</span><select data-cust="${i}.placement">${opts(['perimeter', 'internal', 'host'], c.placement)}</select></label>`}
+        ${fw ? `<label class="field"><span>If no rule matches</span><select data-cust="${i}.defaultAction">${opts(['allow', 'deny'], c.defaultAction || 'allow')}</select></label>` : ''}
+        ${host || c.placement === 'host' ? `<label class="field"><span>Runs on</span><input type="text" data-cust="${i}.targets" value="${esc((c.targets || []).join(', '))}" placeholder="all endpoints"></label>` : ''}
+        ${rows || '<p class="muted" style="margin:10px 0 0">No rules yet.</p>'}
+        ${problems.length ? `<p class="error">${problems.map(esc).join('; ')}</p>` : ''}
+        <footer><button data-add-rule="${i}">Add rule</button><button data-edit-cust="${i}">Edit JSON</button><button data-dup-cust="${i}">Duplicate</button><button class="danger" data-del-cust="${i}">Delete</button></footer>
       </div>
-      <div class="rules"><div class="dim" style="font-size:11px;margin-top:8px">${fw ? 'Rules, first match wins: action · protocol · ports, then source and destination' : `Rules: name, then behaviour · ${host ? 'response' : 'ports'} · signature · confidence`}</div>${rows || '<div class="muted">No rules yet.</div>'}</div>
-      ${problems.length ? `<p style="color:#fca5a5;font-size:12px;margin:6px 0 0">${problems.map(esc).join('; ')}</p>` : ''}
-      <div class="row wrap" style="margin-top:6px"><button class="small" data-add-rule="${i}">+ Rule</button><button class="small" data-edit-cust="${i}">Edit JSON</button><button class="small" data-dup-cust="${i}">Duplicate</button><button class="small danger" data-del-cust="${i}">Delete</button></div>
-    </div>`;
+    </section>`;
   }
 
   function newCustom(kind) {
@@ -167,10 +165,9 @@ export function createLeftPanel(app) {
     if (ds.dev) return app.selectDevice(ds.dev, true);
     if (ds.preset) {
       app.setDefences(PRESETS[ds.preset].build());
-      return toast(`Preset applied: ${PRESETS[ds.preset].name}`);
+      return
     }
     if (ds.open) {
-      if (e.target.matches('input')) return;
       openDefs.has(ds.open) ? openDefs.delete(ds.open) : openDefs.add(ds.open);
       return render();
     }

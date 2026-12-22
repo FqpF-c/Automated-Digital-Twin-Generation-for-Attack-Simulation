@@ -1,12 +1,10 @@
 // Right panel: choose or upload an attack profile, run it, read the results and the event log.
-import { esc, download, pickFile, editJson, toast, clock } from './util.js';
+import { esc, download, pickFile, editJson, toast, clock, renderInto, markTab } from './util.js';
+import { OUTCOME_COLORS } from './theme.js';
 import { renderReport, reportMarkdown } from './reportView.js';
 import { parseProfileText, analyseBinary, profileFromBinary } from '../sim/profiles.js';
 import { validateProfile } from '../sim/engine.js';
 import { DEFENCE_BY_ID } from '../sim/defences.js';
-
-const FAMILY_BADGE = { ransomware: 'red', worm: 'amber', trojan: 'blue', bruteforce: 'amber', insider: 'teal', botnet: 'red', unknown: '' };
-const OUTCOME_COLOR = { success: '#ef4444', blocked: '#22c55e', detected: '#f59e0b', failed: '#94a3b8', contained: '#38bdf8', 'not-reached': '#64748b', stage: '#5eead4' };
 
 export function createRightPanel(app) {
   const body = document.getElementById('right-body');
@@ -19,14 +17,14 @@ export function createRightPanel(app) {
   function show(t) {
     if (t !== tab) body.scrollTop = 0;
     tab = t;
-    document.querySelectorAll('#right-panel .tabs button').forEach((x) => x.classList.toggle('active', x.dataset.tab === t));
+    markTab('right-panel', t);
     render();
   }
 
   function render() {
-    if (tab === 'attack') body.innerHTML = attackHtml();
-    else if (tab === 'results') body.innerHTML = renderReport(app.sim, { twin: app.twin, mc: app.mc, compare: app.compare });
-    else body.innerHTML = logHtml();
+    renderInto(body, tab === 'attack' ? attackHtml()
+      : tab === 'results' ? renderReport(app.sim, { twin: app.twin, mc: app.mc, compare: app.compare, stale: app.stale })
+        : logHtml());
     if (tab === 'log') body.querySelector('.log-item.current')?.scrollIntoView({ block: 'nearest' });
   }
 
@@ -35,40 +33,37 @@ export function createRightPanel(app) {
     const sel = app.profile();
     const endpoints = app.twin.devices.filter((d) => ['workstation', 'laptop', 'server', 'nas', 'camera', 'printer', 'iot'].includes(d.type));
     return `
-      <div class="safety">Simulation only. A malware profile is a description of behaviour (stages, techniques, signatures). Nothing is executed. If you drop in a real file, only its name, size, type and SHA-256 hash are read.</div>
-      <h2 style="margin-top:6px">Attack profile</h2>
-      ${app.profiles.map((p) => `
-        <div class="card selectable profile ${p.id === sel?.id ? 'selected' : ''}" data-profile="${esc(p.id)}">
-          <div class="row between"><b>${esc(p.name)}</b>${p.user ? '<span class="badge teal">yours</span>' : ''}</div>
-          <div class="muted" style="font-size:12px;margin-top:3px">${esc(p.description || '')}</div>
-          <div class="meta"><span class="badge ${FAMILY_BADGE[p.family] ?? ''}">${esc(p.family || 'custom')}</span><span class="badge">goal: ${esc(p.objective || 'access')}</span><span class="badge">${p.stages.length} stages</span>${p.known === false ? '<span class="badge amber">unknown / zero-day</span>' : ''}</div>
-        </div>`).join('')}
-      <div class="dropzone" id="dropzone" style="margin-top:8px">Drop a profile (.json / .yaml) or any file here, or click to browse</div>
+      <div class="list" role="radiogroup" aria-label="Attack">${app.profiles.map((p) => {
+        const on = p.id === sel?.id;
+        return `<button class="item profile" role="radio" aria-checked="${on}" data-profile="${esc(p.id)}"><span class="radio"></span>
+          <span class="grow"><span class="title">${esc(p.name)}</span>${on ? `<span class="desc muted">${esc(p.description || '')}</span>` : ''}</span>
+          ${p.user ? '<span class="muted">Yours</span>' : ''}</button>`;
+      }).join('')}</div>
+      <button class="dropzone" id="dropzone">Add an attack: drop a .json or .yaml profile, or any file to model it as an unknown sample</button>
       ${sel ? `
-        <h2>Kill chain: ${esc(sel.name)}</h2>
-        <ol class="chain">${sel.stages.map((s) => `<li><div>${esc(s.name || s.action)}</div><div class="tech">${esc(s.technique || '')} · ${esc(s.action)}</div></li>`).join('')}</ol>
-        <div class="row wrap" style="margin-top:8px"><button class="small" id="prof-edit">Edit profile</button><button class="small" id="prof-export">Download</button>${sel.user ? '<button class="small danger" id="prof-del">Remove</button>' : ''}</div>` : ''}
-      <h2>Run</h2>
-      <label class="row" style="margin-bottom:6px"><span class="muted" style="min-width:96px">Patient zero</span>
-        <select id="patient-zero" class="grow"><option value="">Chosen by the attack</option>${endpoints.map((d) => `<option value="${esc(d.id)}" ${app.patientZero === d.id ? 'selected' : ''}>${esc(d.id)} · ${esc(d.name)}</option>`).join('')}</select></label>
-      <label class="row"><span class="muted" style="min-width:96px">Random seed</span><input type="number" id="seed" value="${app.seed}" min="1" style="width:90px"><button class="small ghost" id="seed-new" title="New seed">🎲</button></label>
-      <div class="stack" style="margin-top:10px">
-        <button class="primary" id="run-sim" style="width:100%">▶ Run simulation in the office</button>
-        <div class="row"><button class="grow" id="run-mc" title="Run the scenario 300 times with different seeds">Validate (300 runs)</button><button class="grow" id="run-compare" title="Compare this attack against every preset and your current setup">Compare presets</button></div>
-      </div>
-      <p class="muted" style="font-size:12px">Colours: <span style="color:#ef4444">red</span> compromised, <span style="color:#f59e0b">amber</span> detected, <span style="color:#22c55e">green</span> blocked, <span style="color:#38bdf8">blue</span> isolated.</p>`;
+        <h2>Options</h2>
+        <label class="field"><span>First device hit</span>
+          <select id="patient-zero"><option value="">Chosen by the attack</option>${endpoints.map((d) => `<option value="${esc(d.id)}" ${app.patientZero === d.id ? 'selected' : ''}>${esc(d.id)} ${esc(d.name)}</option>`).join('')}</select></label>
+        <label class="field"><span>Random seed</span><span class="inline"><input type="number" id="seed" value="${app.seed}" min="1"><button id="seed-new">New</button></span></label>
+        <h2>Test the setup</h2>
+        <p class="muted">One run is one possible outcome. Repeat it to see how reliable the defences are.</p>
+        <div class="btn-row"><button id="run-mc">Repeat 300 times</button><button id="run-compare">Compare presets</button></div>
+        <h2>Attack stages</h2>
+        <ol class="chain">${sel.stages.map((s) => `<li><span>${esc(s.name || s.action)}</span><span class="mono muted">${esc(s.technique || '')}</span></li>`).join('')}</ol>
+        <div class="btn-row" style="margin-top:12px"><button id="prof-edit">Edit attack</button><button id="prof-export">Export</button>${sel.user ? '<button class="danger" id="prof-del">Remove</button>' : ''}</div>` : ''}
+      <p class="muted" style="margin:18px 0 0">Simulation only. Attacks are descriptions of behaviour and nothing is executed. For a dropped file, only its name, size, type, entropy and hash are read.</p>`;
   }
 
   // ------------------------------------------------------------------ log
   function logHtml() {
     const ev = app.player.events;
-    if (!ev.length) return '<p class="muted">The step-by-step event log appears here once a simulation runs.</p>';
+    if (!ev.length) return '<p class="empty">Every step of the attack is listed here once you run a simulation.</p>';
     const cur = app.player.index;
     return ev.map((e, i) => {
       const cls = `${i === cur - 1 ? 'current' : ''} ${i >= cur ? 'future' : ''}`;
-      if (e.outcome === 'stage') return `<div class="log-stage" data-seek="${i + 1}">Stage ${e.stage + 1}: ${esc(e.message)}${e.technique ? ` · ${esc(e.technique)}` : ''}</div>`;
-      return `<div class="log-item ${cls}" data-seek="${i + 1}"><span class="t">${clock(e.t)}</span><span class="dot" style="background:${OUTCOME_COLOR[e.outcome] || '#fff'}"></span>
-        <span>${esc(e.message)}${e.byName ? `<div class="by">${esc(e.outcome)} by ${esc(e.byName)}</div>` : ''}</span></div>`;
+      if (e.outcome === 'stage') return `<button class="log-stage ${i >= cur ? 'future' : ''}" data-seek="${i + 1}">${e.stage + 1}. ${esc(e.message)}</button>`;
+      return `<button class="log-item ${cls}" data-seek="${i + 1}"><span class="t">${clock(e.t)}</span><span class="dot" style="background:${OUTCOME_COLORS[e.outcome] || OUTCOME_COLORS.failed}"></span>
+        <span>${esc(e.message)}${e.byName ? `<span class="by"> (${esc(e.byName)})</span>` : ''}</span></button>`;
     }).join('');
   }
 
@@ -97,16 +92,17 @@ export function createRightPanel(app) {
 
   // ------------------------------------------------------------------ events
   body.addEventListener('click', async (e) => {
-    const el = e.target.closest('[data-profile],[data-seek],[data-apply-rec],button[id],#dropzone');
+    const el = e.target.closest('[data-profile],[data-show],[data-seek],[data-apply-rec],button[id],#dropzone');
     if (!el) return;
     if (el.dataset.profile) { app.selectProfile(el.dataset.profile); return; }
+    if (el.dataset.show) { show(el.dataset.show); return; }
     if (el.dataset.seek) { app.player.seek(Number(el.dataset.seek)); return; }
     if (el.dataset.applyRec) {
       const rec = app.sim?.report.recommendations.find((r) => r.id === el.dataset.applyRec);
       if (rec?.apply) {
         const cur = app.defences[rec.apply.defence];
         app.updateDefence(rec.apply.defence, { enabled: true, targets: 'all', params: { ...cur.params, ...(rec.apply.params || {}) } });
-        toast(`${DEFENCE_BY_ID[rec.apply.defence].name} switched on. Run again to see the difference.`);
+        toast(`${DEFENCE_BY_ID[rec.apply.defence].name} switched on.`);
       }
       return;
     }
@@ -124,8 +120,8 @@ export function createRightPanel(app) {
       }
       case 'prof-export': download(`${app.profile().id}.json`, JSON.stringify(app.profile(), (k, v) => (k === 'user' ? undefined : v), 2)); break;
       case 'prof-del': app.removeProfile(app.profile().id); break;
-      case 'seed-new': app.seed = 1 + Math.floor(Math.random() * 99999); render(); break;
-      case 'run-sim': app.run(); break;
+      case 'seed-new': app.seed = 1 + Math.floor(Math.random() * 99999); app.markStale(); render(); break;
+      case 'run-again': app.run(); break;
       case 'run-mc': app.validate(); break;
       case 'run-compare': app.comparePresets(); break;
       case 'dl-report-md': download(`report-${app.sim.profile.id}.md`, reportMarkdown(app.sim, { twin: app.twin, defences: app.defences, mc: app.mc, compare: app.compare, defenceNames: Object.fromEntries(Object.entries(DEFENCE_BY_ID).map(([k, v]) => [k, v.name])) }), 'text/markdown'); break;
@@ -135,8 +131,8 @@ export function createRightPanel(app) {
   });
 
   body.addEventListener('change', (e) => {
-    if (e.target.id === 'patient-zero') app.patientZero = e.target.value || null;
-    if (e.target.id === 'seed') app.seed = Math.max(1, Number(e.target.value) || 1);
+    if (e.target.id === 'patient-zero') { app.patientZero = e.target.value || null; app.markStale(); }
+    if (e.target.id === 'seed') { app.seed = Math.max(1, Math.floor(Number(e.target.value)) || 1); e.target.value = app.seed; app.markStale(); }
   });
 
   body.addEventListener('dragover', (e) => {

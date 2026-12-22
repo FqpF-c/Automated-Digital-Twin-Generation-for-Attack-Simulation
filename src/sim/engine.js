@@ -1019,13 +1019,17 @@ export function monteCarlo(input, runs = 200) {
   const counts = {};
   const scores = [];
   const mttd = [];
+  let detectedRuns = 0;
   let objective = 0;
   for (const d of input.twin.devices) counts[d.id] = { compromised: 0, encrypted: 0, exfiltrated: 0 };
   for (let i = 0; i < runs; i++) {
     const r = new Sim({ ...input, options: { ...(input.options || {}), seed: (input.options?.seed || 1) * 7919 + i } }).run();
     scores.push(r.report.score);
     if (r.report.metrics.objectiveAchieved) objective++;
-    if (r.firstDetection !== null) mttd.push(r.firstDetection - (r.firstCompromise ?? 0));
+    if (r.firstDetection !== null) detectedRuns++;
+    // Same definition as the single-run report. A run with no compromise has no
+    // detection delay to measure, so it is left out of the mean.
+    if (r.firstCompromise !== null && r.report.metrics.timeToDetect !== null) mttd.push(r.report.metrics.timeToDetect);
     for (const [id, h] of Object.entries(r.devices)) {
       if (h.compromisedAt !== null) counts[id].compromised++;
       if (h.encrypted) counts[id].encrypted++;
@@ -1042,7 +1046,7 @@ export function monteCarlo(input, runs = 200) {
     meanScore: Math.round(scores.reduce((a, b) => a + b, 0) / runs),
     p10: pct(0.1), median: pct(0.5), p90: pct(0.9),
     objectiveRate: objective / runs,
-    detectionRate: mttd.length / runs,
+    detectionRate: detectedRuns / runs,
     meanTimeToDetect: mttd.length ? Math.round(mttd.reduce((a, b) => a + b, 0) / mttd.length) : null,
     perDevice,
   };

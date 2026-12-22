@@ -4,65 +4,73 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Digital Twin Attack Simulator</title>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 2 4 7v8c0 7 5 13 12 15 7-2 12-8 12-15V7z' fill='%235eead4'/></svg>" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 2 4 7v8c0 7 5 13 12 15 7-2 12-8 12-15V7z' fill='%231d5c8f'/></svg>" />
   </head>
   <body>
-    <canvas id="scene"></canvas>
-
     <header class="topbar">
-      <div class="brand">
-        <svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><path d="M16 2 4 7v8c0 7 5 13 12 15 7-2 12-8 12-15V7z" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="m11 16 4 4 7-8" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>
-        <div>
-          <h1>Digital Twin Attack Simulator</h1>
-          <p id="twin-name">Loading twin…</p>
-        </div>
-      </div>
+      <h1>Digital Twin Attack Simulator</h1>
+      <div class="context" id="context" aria-label="Current scenario"></div>
       <div class="top-actions">
-        <button class="ghost" id="btn-toggle-left" title="Show or hide the twin and defence panel">Twin &amp; defences</button>
-        <button class="ghost" id="btn-links" aria-pressed="true" title="Show network links">Network links</button>
-        <button class="ghost" id="btn-bloom" aria-pressed="true" title="Glow effect">Glow</button>
-        <button class="ghost" id="btn-reset-view" title="Reset camera">Reset view</button>
-        <button class="ghost" id="btn-toggle-right" title="Show or hide the attack panel">Attack &amp; results</button>
+        <button class="quiet" id="btn-toggle-left" aria-pressed="true" title="Show or hide the setup panel">Setup</button>
+        <button class="quiet" id="btn-toggle-right" aria-pressed="true" title="Show or hide the attack and results panel">Attack</button>
+        <button class="primary" id="run-sim">Run simulation</button>
       </div>
     </header>
 
-    <aside class="panel left" id="left-panel">
-      <nav class="tabs" role="tablist">
-        <button role="tab" data-tab="twin" class="active">Twin</button>
-        <button role="tab" data-tab="defences">Defences</button>
-        <button role="tab" data-tab="custom">Custom controls</button>
-      </nav>
-      <div class="panel-body" id="left-body"></div>
-    </aside>
+    <main class="shell" id="shell">
+      <aside class="panel" id="left-panel" aria-label="Setup">
+        <nav class="tabs" role="tablist">
+          <button role="tab" data-tab="twin" class="active" aria-selected="true">Network</button>
+          <button role="tab" data-tab="defences" aria-selected="false">Defences</button>
+          <button role="tab" data-tab="custom" aria-selected="false">Custom rules</button>
+        </nav>
+        <div class="panel-body" id="left-body"></div>
+      </aside>
 
-    <aside class="panel right" id="right-panel">
-      <nav class="tabs" role="tablist">
-        <button role="tab" data-tab="attack" class="active">Attack</button>
-        <button role="tab" data-tab="results">Results</button>
-        <button role="tab" data-tab="log">Event log</button>
-      </nav>
-      <div class="panel-body" id="right-body"></div>
-    </aside>
+      <section class="centre" aria-label="Office twin">
+        <div class="stage" id="stage">
+          <canvas id="scene"></canvas>
+          <div class="labels" id="labels" aria-hidden="true"></div>
+          <div class="view-tools">
+            <button id="btn-labels" aria-pressed="true" title="Show device names">Labels</button>
+            <button id="btn-links" aria-pressed="true" title="Show network links">Links</button>
+            <button id="btn-reset-view" title="Reset the camera (R)">Reset view</button>
+          </div>
+          <div class="device-card hidden" id="device-card"></div>
+          <div class="loading" id="loading">Loading 3D office…</div>
+        </div>
+        <div class="legend" id="legend"></div>
+        <div class="player" id="player">
+          <div class="player-row">
+            <button id="btn-play" class="icon" title="Play or pause (Space)" aria-label="Play"></button>
+            <button id="btn-step" class="icon" title="Next event (Right arrow)" aria-label="Next event"></button>
+            <button id="btn-reset" class="icon" title="Back to the start" aria-label="Back to the start"></button>
+            <div class="track">
+              <input type="range" id="scrub" min="0" max="0" value="0" aria-label="Timeline position" />
+              <div class="stage-marks" id="stage-marks"></div>
+            </div>
+            <span class="clock" id="clock">T+0:00</span>
+            <label class="speed">Speed
+              <select id="speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+            </label>
+          </div>
+          <div class="now" id="now" aria-live="polite">Choose an attack, then run the simulation. Click any device to inspect it.</div>
+        </div>
+      </section>
 
-    <div class="legend" id="legend"></div>
+      <aside class="panel" id="right-panel" aria-label="Attack and results">
+        <nav class="tabs" role="tablist">
+          <button role="tab" data-tab="attack" class="active" aria-selected="true">Attack</button>
+          <button role="tab" data-tab="results" aria-selected="false">Results</button>
+          <button role="tab" data-tab="log" aria-selected="false">Event log</button>
+        </nav>
+        <div class="panel-body" id="right-body"></div>
+      </aside>
+    </main>
 
-    <footer class="player" id="player">
-      <div class="player-row">
-        <button id="btn-play" class="primary" title="Run / pause">▶ Run</button>
-        <button id="btn-step" title="Next event">Step</button>
-        <button id="btn-reset" title="Reset the office">Reset</button>
-        <label class="speed">Speed <input type="range" id="speed" min="0.25" max="4" step="0.25" value="1" /></label>
-        <input type="range" id="scrub" min="0" max="0" value="0" title="Scrub through the timeline" />
-        <span class="clock" id="clock">T+0:00</span>
-      </div>
-      <div class="now" id="now">Choose an attack profile and press Run. Click any device in the office to inspect it.</div>
-    </footer>
-
-    <div class="device-card hidden" id="device-card"></div>
     <div class="tooltip hidden" id="tooltip"></div>
-    <div class="modal hidden" id="modal"><div class="modal-box"><div id="modal-body"></div></div></div>
-    <div class="toasts" id="toasts"></div>
-    <div class="loading" id="loading">Loading 3D office…</div>
+    <div class="modal hidden" id="modal" role="dialog" aria-modal="true"><div class="modal-box" id="modal-body"></div></div>
+    <div class="toasts" id="toasts" role="status"></div>
 
     <script type="module" src="/src/main.js"></script>
   </body>

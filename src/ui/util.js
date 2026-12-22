@@ -1,5 +1,36 @@
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
+const svg = (d, extra = '') => `<svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"${extra}>${d}</svg>`;
+export const ICONS = {
+  play: svg('<path d="M3 1.5v11l9-5.5z"/>'),
+  pause: svg('<path d="M3 2h3v10H3zM8 2h3v10H8z"/>'),
+  step: svg('<path d="M2 1.5v11L9 7zM10 2h2v10h-2z"/>'),
+  restart: svg('<path d="M12 1.5v11L5 7zM2 2h2v10H2z"/>'),
+  chevron: svg('<path d="m5 2.5 4.5 4.5L5 11.5" fill="none" stroke="currentColor" stroke-width="1.5"/>'),
+  close: svg('<path d="m3 3 8 8M11 3l-8 8" fill="none" stroke="currentColor" stroke-width="1.5"/>'),
+};
+
+/** Replace a panel's content without losing keyboard focus. */
+export function renderInto(root, html) {
+  const a = document.activeElement;
+  let key = null;
+  if (a && a !== root && root.contains(a)) {
+    if (a.id) key = `#${CSS.escape(a.id)}`;
+    else if (a.dataset && Object.keys(a.dataset).length) {
+      key = Object.keys(a.dataset).map((k) => `[data-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}="${CSS.escape(a.dataset[k])}"]`).join('');
+    }
+  }
+  root.innerHTML = html;
+  if (key) root.querySelector(key)?.focus({ preventScroll: true });
+}
+
+export function markTab(panelId, tab) {
+  document.querySelectorAll(`#${panelId} .tabs button`).forEach((b) => {
+    b.classList.toggle('active', b.dataset.tab === tab);
+    b.setAttribute('aria-selected', b.dataset.tab === tab);
+  });
+}
+
 export function fmtTime(min) {
   if (min === null || min === undefined) return '—';
   const m = Math.round(min);
@@ -42,39 +73,50 @@ export function pickFile(accept) {
   });
 }
 
-export function modal(html, onMount) {
+/** Opens the modal. onClose runs however it is dismissed (button, backdrop or Escape). */
+export function modal(html, onMount, onClose) {
   const m = document.getElementById('modal');
-  document.getElementById('modal-body').innerHTML = html;
+  const body = document.getElementById('modal-body');
+  const opener = document.activeElement;
+  body.innerHTML = html;
   m.classList.remove('hidden');
-  const close = () => m.classList.add('hidden');
+  const close = () => {
+    if (m.classList.contains('hidden')) return;
+    m.classList.add('hidden');
+    m.onclick = null;
+    m.onkeydown = null;
+    if (opener?.isConnected) opener.focus({ preventScroll: true });
+    onClose?.();
+  };
   m.onclick = (e) => { if (e.target === m || e.target.closest('[data-close]')) close(); };
-  onMount?.(document.getElementById('modal-body'), close);
+  m.onkeydown = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+  onMount?.(body, close);
   return close;
 }
 
-/** JSON editor modal: resolves with parsed value or null. */
+/** JSON editor modal: resolves with the parsed value, or null if dismissed. */
 export function editJson(title, value, help = '') {
   return new Promise((resolve) => {
+    let result = null;
     modal(`
-      <div class="row between"><h3>${esc(title)}</h3><button class="small" data-close>Close</button></div>
-      ${help ? `<p class="muted">${help}</p>` : ''}
-      <textarea id="json-edit" spellcheck="false">${esc(JSON.stringify(value, null, 2))}</textarea>
-      <p class="muted hidden" id="json-err" style="color:#fca5a5"></p>
-      <div class="row" style="justify-content:flex-end;margin-top:8px"><button data-close>Cancel</button><button class="primary" id="json-save">Apply</button></div>
+      <h3>${esc(title)}</h3>
+      ${help ? `<p class="muted">${esc(help)}</p>` : ''}
+      <textarea id="json-edit" spellcheck="false" aria-label="${esc(title)}">${esc(JSON.stringify(value, null, 2))}</textarea>
+      <p class="error hidden" id="json-err"></p>
+      <div class="btn-row"><button data-close>Cancel</button><button class="primary" id="json-save">Apply changes</button></div>
     `, (root, close) => {
-      root.querySelector('[data-close]').addEventListener('click', () => resolve(null), { once: true });
+      root.querySelector('#json-edit').focus();
       root.querySelector('#json-save').onclick = () => {
         try {
-          const v = JSON.parse(root.querySelector('#json-edit').value);
+          result = JSON.parse(root.querySelector('#json-edit').value);
           close();
-          resolve(v);
         } catch (e) {
           const err = root.querySelector('#json-err');
-          err.textContent = `JSON error: ${e.message}`;
+          err.textContent = `This is not valid JSON: ${e.message}`;
           err.classList.remove('hidden');
         }
       };
-    });
+    }, () => resolve(result));
   });
 }
 

@@ -1,0 +1,18 @@
+id,name,addScore,addSuccess,recommendedScore,recommendedSuccess,hardenedScore,hardenedSuccess
+perimeter_firewall,Perimeter firewall (NGFW),8.28,-0.1663,0,0,0,0
+host_firewall,Host firewall,3.8,0,0,0,0,0
+segmentation,Network segmentation (VLAN ACLs),1.88,0,,,0,0
+ids,"Network IDS (e.g. Suricata / Snort, alert-only)",0.06,-0.001,,,,
+ips,Network IPS (inline),13.27,-0.2325,,,-1.54,0.0317
+antivirus,Antivirus (signature based),16.42,-0.2351,-6.83,0.1595,-0.04,0.0007
+edr,"EDR (behavioural, auto-isolate)",28.9,-0.4698,,,-1.76,0.0363
+app_allowlist,Application allow-listing,21.55,-0.3156,,,-0.1,0.001
+patching,Patch management,12.28,-0.1663,-0.02,0,0,0
+least_privilege,Least privilege (no local admin),0.83,0,0,0,0,0
+mfa,Multi-factor authentication,6.37,-0.1328,-1.1,0.025,-0.04,0.0012
+account_lockout,Account lockout policy,5.17,-0.1078,0,0,0,0
+email_filter,Email security gateway,7.39,-0.1081,-1.27,0.0214,-0.06,0.0003
+user_training,Security awareness training,9.61,-0.147,-2.17,0.0369,-0.19,0.0022
+dns_filter,DNS filtering,8.92,-0.1506,-1.01,0.0214,-0.02,0.0007
+backups,Offline / immutable backups,2.56,0,-0.02,0,0,0
+siem,SIEM / SOC monitoring,5.72,-0.1193,,,-0.03,0.0007

@@ -1,0 +1,1104 @@
+{
+  "runs": 1000,
+  "node": "v26.8.1",
+  "cpu": "13th Gen Intel(R) Core(TM) i5-13450HX",
+  "platform": "Windows_NT 10.0.26300",
+  "presets": {
+    "none": {
+      "name": "No defences (flat network)",
+      "score": 48.28,
+      "success": 0.9413,
+      "profiles": {
+        "ransomware": {
+          "runs": 1000,
+          "score": 39.72,
+          "scoreCi95": 1.23,
+          "success": 0.909,
+          "successLo": 0.8896,
+          "successHi": 0.9253,
+          "foothold": 0.909,
+          "detected": 0,
+          "meanCompromised": 5.28,
+          "meanTtd": null,
+          "meanTtc": null
+        },
+        "worm": {
+          "runs": 1000,
+          "score": 41.08,
+          "scoreCi95": 0.15,
+          "success": 1,
+          "successLo": 0.9962,
+          "successHi": 1,
+          "foothold": 1,
+          "detected": 0,
+          "meanCompromised": 4.48,
+          "meanTtd": null,
+          "meanTtc": null
+        },
+        "trojan": {
+          "runs": 1000,
+          "score": 45.85,
+          "scoreCi95": 0.85,
+          "success": 0.944,
+          "successLo": 0.928,
+          "successHi": 0.9566,
+          "foothold": 0.944,
+          "detected": 0,
+          "meanCompromised": 2.38,
+          "meanTtd": null,
+          "meanTtc": null
+        },
+        "bruteforce": {
+          "runs": 1000,
+          "score": 61.74,
+          "scoreCi95": 1.2,
+          "success": 0.797,
+          "successLo": 0.771,
+          "successHi": 0.8208,
+          "foothold": 0.797,
+          "detected": 0,
+          "meanCompromised": 2.39,
+          "meanTtd": null,
+          "meanTtc": null
+        },
+        "exfiltration": {
+          "runs": 1000,
+          "score": 51,
+          "scoreCi95": 0,
+          "success": 1,
+          "successLo": 0.9962,
+          "successHi": 1,
+          "foothold": 1,
+          "detected": 0,
+          "meanCompromised": 1,
+          "meanTtd": null,
+          "meanTtc": null
+        },
+        "iot-botnet": {
+          "runs": 1000,
+          "score": 50.27,
+          "scoreCi95": 0.14,
+          "success": 0.998,
+          "successLo": 0.9927,
+          "successHi": 0.9995,
+          "foothold": 0.998,
+          "detected": 0,
+          "meanCompromised": 5.82,
+          "meanTtd": null,
+          "meanTtc": null
+        }
+      }
+    },
+    "typical": {
+      "name": "Typical small business",
+      "score": 76.29,
+      "success": 0.4757,
+      "profiles": {
+        "ransomware": {
+          "runs": 1000,
+          "score": 88.14,
+          "scoreCi95": 1.31,
+          "success": 0.242,
+          "successLo": 0.2165,
+          "successHi": 0.2695,
+          "foothold": 0.308,
+          "detected": 0.614,
+          "meanCompromised": 0.61,
+          "meanTtd": 36.6,
+          "meanTtc": null
+        },
+        "worm": {
+          "runs": 1000,
+          "score": 95.84,
+          "scoreCi95": 0.77,
+          "success": 0.094,
+          "successLo": 0.0774,
+          "successHi": 0.1137,
+          "foothold": 0.147,
+          "detected": 0.906,
+          "meanCompromised": 0.15,
+          "meanTtd": 55,
+          "meanTtc": null
+        },
+        "trojan": {
+          "runs": 1000,
+          "score": 60.6,
+          "scoreCi95": 1.53,
+          "success": 0.721,
+          "successLo": 0.6924,
+          "successHi": 0.7479,
+          "foothold": 0.721,
+          "detected": 0.312,
+          "meanCompromised": 1.12,
+          "meanTtd": 2.1,
+          "meanTtc": null
+        },
+        "bruteforce": {
+          "runs": 1000,
+          "score": 62.14,
+          "scoreCi95": 1.19,
+          "success": 0.797,
+          "successLo": 0.771,
+          "successHi": 0.8208,
+          "foothold": 0.797,
+          "detected": 0.508,
+          "meanCompromised": 2.19,
+          "meanTtd": 48.9,
+          "meanTtc": null
+        },
+        "exfiltration": {
+          "runs": 1000,
+          "score": 51,
+          "scoreCi95": 0,
+          "success": 1,
+          "successLo": 0.9962,
+          "successHi": 1,
+          "foothold": 1,
+          "detected": 0,
+          "meanCompromised": 1,
+          "meanTtd": null,
+          "meanTtc": null
+        },
+        "iot-botnet": {
+          "runs": 1000,
+          "score": 100,
+          "scoreCi95": 0,
+          "success": 0,
+          "successLo": 0,
+          "successHi": 0.0038,
+          "foothold": 0,
+          "detected": 0,
+          "meanCompromised": 0,
+          "meanTtd": null,
+          "meanTtc": null
+        }
+      }
+    },
+    "recommended": {
+      "name": "Recommended baseline (Cyber Essentials style)",
+      "score": 90.06,
+      "success": 0.2013,
+      "profiles": {
+        "ransomware": {
+          "runs": 1000,
+          "score": 99.41,
+          "scoreCi95": 0.27,
+          "success": 0.01,
+          "successLo": 0.0054,
+          "successHi": 0.0183,
+          "foothold": 0.063,
+          "detected": 0.131,
+          "meanCompromised": 0.06,
+          "meanTtd": 21.5,
+          "meanTtc": null
+        },
+        "worm": {
+          "runs": 1000,
+          "score": 95.84,
+          "scoreCi95": 0.77,
+          "success": 0.094,
+          "successLo": 0.0774,
+          "successHi": 0.1137,
+          "foothold": 0.147,
+          "detected": 0.906,
+          "meanCompromised": 0.15,
+          "meanTtd": 55,
+          "meanTtc": null
+        },
+        "trojan": {
+          "runs": 1000,
+          "score": 94.14,
+          "scoreCi95": 1.01,
+          "success": 0.104,
+          "successLo": 0.0866,
+          "successHi": 0.1245,
+          "foothold": 0.204,
+          "detected": 0.071,
+          "meanCompromised": 0.23,
+          "meanTtd": 3.5,
+          "meanTtc": null
+        },
+        "bruteforce": {
+          "runs": 1000,
+          "score": 100,
+          "scoreCi95": 0,
+          "success": 0,
+          "successLo": 0,
+          "successHi": 0.0038,
+          "foothold": 0,
+          "detected": 0,
+          "meanCompromised": 0,
+          "meanTtd": null,
+          "meanTtc": null
+        },
+        "exfiltration": {
+          "runs": 1000,
+          "score": 51,
+          "scoreCi95": 0,
+          "success": 1,
+          "successLo": 0.9962,
+          "successHi": 1,
+          "foothold": 1,
+          "detected": 0,
+          "meanCompromised": 1,
+          "meanTtd": null,
+          "meanTtc": null
+        },
+        "iot-botnet": {
+          "runs": 1000,
+          "score": 100,
+          "scoreCi95": 0,
+          "success": 0,
+          "successLo": 0,
+          "successHi": 0.0038,
+          "foothold": 0,
+          "detected": 0,
+          "meanCompromised": 0,
+          "meanTtd": null,
+          "meanTtc": null
+        }
+      }
+    },
+    "hardened": {
+      "name": "Hardened (defence in depth)",
+      "score": 95.21,
+      "success": 0.096,
+      "profiles": {
+        "ransomware": {
+          "runs": 1000,
+          "score": 100,
+          "scoreCi95": 0.01,
+          "success": 0,
+          "successLo": 0,
+          "successHi": 0.0038,
+          "foothold": 0.001,
+          "detected": 0.01,
+          "meanCompromised": 0,
+          "meanTtd": null,
+          "meanTtc": null
+        },
+        "worm": {
+          "runs": 1000,
+          "score": 100,
+          "scoreCi95": 0,
+          "success": 0,
+          "successLo": 0,
+          "successHi": 0.0038,
+          "foothold": 0.001,
+          "detected": 0.062,
+          "meanCompromised": 0,
+          "meanTtd": 25,
+          "meanTtc": 25
+        },
+        "trojan": {
+          "runs": 1000,
+          "score": 99.65,
+          "scoreCi95": 0.19,
+          "success": 0.003,
+          "successLo": 0.001,
+          "successHi": 0.0088,
+          "foothold": 0.087,
+          "detected": 0.141,
+          "meanCompromised": 0.09,
+          "meanTtd": 12.8,
+          "meanTtc": 22.3
+        },
+        "bruteforce": {
+          "runs": 1000,
+          "score": 100,
+          "scoreCi95": 0,
+          "success": 0,
+          "successLo": 0,
+          "successHi": 0.0038,
+          "foothold": 0,
+          "detected": 0.955,
+          "meanCompromised": 0,
+          "meanTtd": null,
+          "meanTtc": null
+        },
+        "exfiltration": {
+          "runs": 1000,
+          "score": 71.64,
+          "scoreCi95": 1.47,
+          "success": 0.573,
+          "successLo": 0.5421,
+          "successHi": 0.6033,
+          "foothold": 1,
+          "detected": 0.426,
+          "meanCompromised": 1,
+          "meanTtd": 71.5,
+          "meanTtc": 83.8
+        },
+        "iot-botnet": {
+          "runs": 1000,
+          "score": 100,
+          "scoreCi95": 0,
+          "success": 0,
+          "successLo": 0,
+          "successHi": 0.0038,
+          "foothold": 0,
+          "detected": 0,
+          "meanCompromised": 0,
+          "meanTtd": null,
+          "meanTtc": null
+        }
+      }
+    }
+  },
+  "appDefault": {
+    "none": {
+      "ransomware": {
+        "score": 39,
+        "success": 0.9233
+      },
+      "worm": {
+        "score": 41,
+        "success": 1
+      },
+      "trojan": {
+        "score": 46,
+        "success": 0.94
+      },
+      "bruteforce": {
+        "score": 60,
+        "success": 0.84
+      },
+      "exfiltration": {
+        "score": 51,
+        "success": 1
+      },
+      "iot-botnet": {
+        "score": 50,
+        "success": 1
+      }
+    },
+    "typical": {
+      "ransomware": {
+        "score": 91,
+        "success": 0.19
+      },
+      "worm": {
+        "score": 96,
+        "success": 0.0933
+      },
+      "trojan": {
+        "score": 63,
+        "success": 0.6767
+      },
+      "bruteforce": {
+        "score": 60,
+        "success": 0.84
+      },
+      "exfiltration": {
+        "score": 51,
+        "success": 1
+      },
+      "iot-botnet": {
+        "score": 100,
+        "success": 0
+      }
+    },
+    "recommended": {
+      "ransomware": {
+        "score": 99,
+        "success": 0.01
+      },
+      "worm": {
+        "score": 96,
+        "success": 0.0933
+      },
+      "trojan": {
+        "score": 94,
+        "success": 0.1067
+      },
+      "bruteforce": {
+        "score": 100,
+        "success": 0
+      },
+      "exfiltration": {
+        "score": 51,
+        "success": 1
+      },
+      "iot-botnet": {
+        "score": 100,
+        "success": 0
+      }
+    },
+    "hardened": {
+      "ransomware": {
+        "score": 100,
+        "success": 0
+      },
+      "worm": {
+        "score": 100,
+        "success": 0
+      },
+      "trojan": {
+        "score": 100,
+        "success": 0.0033
+      },
+      "bruteforce": {
+        "score": 100,
+        "success": 0
+      },
+      "exfiltration": {
+        "score": 75,
+        "success": 0.5133
+      },
+      "iot-botnet": {
+        "score": 100,
+        "success": 0
+      }
+    }
+  },
+  "ablation": [
+    {
+      "id": "perimeter_firewall",
+      "name": "Perimeter firewall (NGFW)",
+      "addScore": 8.28,
+      "addSuccess": -0.1663,
+      "recommendedScore": 0,
+      "recommendedSuccess": 0,
+      "hardenedScore": 0,
+      "hardenedSuccess": 0
+    },
+    {
+      "id": "host_firewall",
+      "name": "Host firewall",
+      "addScore": 3.8,
+      "addSuccess": 0,
+      "recommendedScore": 0,
+      "recommendedSuccess": 0,
+      "hardenedScore": 0,
+      "hardenedSuccess": 0
+    },
+    {
+      "id": "segmentation",
+      "name": "Network segmentation (VLAN ACLs)",
+      "addScore": 1.88,
+      "addSuccess": 0,
+      "recommendedScore": null,
+      "recommendedSuccess": null,
+      "hardenedScore": 0,
+      "hardenedSuccess": 0
+    },
+    {
+      "id": "ids",
+      "name": "Network IDS (e.g. Suricata / Snort, alert-only)",
+      "addScore": 0.06,
+      "addSuccess": -0.001,
+      "recommendedScore": null,
+      "recommendedSuccess": null,
+      "hardenedScore": null,
+      "hardenedSuccess": null
+    },
+    {
+      "id": "ips",
+      "name": "Network IPS (inline)",
+      "addScore": 13.27,
+      "addSuccess": -0.2325,
+      "recommendedScore": null,
+      "recommendedSuccess": null,
+      "hardenedScore": -1.54,
+      "hardenedSuccess": 0.0317
+    },
+    {
+      "id": "antivirus",
+      "name": "Antivirus (signature based)",
+      "addScore": 16.42,
+      "addSuccess": -0.2351,
+      "recommendedScore": -6.83,
+      "recommendedSuccess": 0.1595,
+      "hardenedScore": -0.04,
+      "hardenedSuccess": 0.0007
+    },
+    {
+      "id": "edr",
+      "name": "EDR (behavioural, auto-isolate)",
+      "addScore": 28.9,
+      "addSuccess": -0.4698,
+      "recommendedScore": null,
+      "recommendedSuccess": null,
+      "hardenedScore": -1.76,
+      "hardenedSuccess": 0.0363
+    },
+    {
+      "id": "app_allowlist",
+      "name": "Application allow-listing",
+      "addScore": 21.55,
+      "addSuccess": -0.3156,
+      "recommendedScore": null,
+      "recommendedSuccess": null,
+      "hardenedScore": -0.1,
+      "hardenedSuccess": 0.001
+    },
+    {
+      "id": "patching",
+      "name": "Patch management",
+      "addScore": 12.28,
+      "addSuccess": -0.1663,
+      "recommendedScore": -0.02,
+      "recommendedSuccess": 0,
+      "hardenedScore": 0,
+      "hardenedSuccess": 0
+    },
+    {
+      "id": "least_privilege",
+      "name": "Least privilege (no local admin)",
+      "addScore": 0.83,
+      "addSuccess": 0,
+      "recommendedScore": 0,
+      "recommendedSuccess": 0,
+      "hardenedScore": 0,
+      "hardenedSuccess": 0
+    },
+    {
+      "id": "mfa",
+      "name": "Multi-factor authentication",
+      "addScore": 6.37,
+      "addSuccess": -0.1328,
+      "recommendedScore": -1.1,
+      "recommendedSuccess": 0.025,
+      "hardenedScore": -0.04,
+      "hardenedSuccess": 0.0012
+    },
+    {
+      "id": "account_lockout",
+      "name": "Account lockout policy",
+      "addScore": 5.17,
+      "addSuccess": -0.1078,
+      "recommendedScore": 0,
+      "recommendedSuccess": 0,
+      "hardenedScore": 0,
+      "hardenedSuccess": 0
+    },
+    {
+      "id": "email_filter",
+      "name": "Email security gateway",
+      "addScore": 7.39,
+      "addSuccess": -0.1081,
+      "recommendedScore": -1.27,
+      "recommendedSuccess": 0.0214,
+      "hardenedScore": -0.06,
+      "hardenedSuccess": 0.0003
+    },
+    {
+      "id": "user_training",
+      "name": "Security awareness training",
+      "addScore": 9.61,
+      "addSuccess": -0.147,
+      "recommendedScore": -2.17,
+      "recommendedSuccess": 0.0369,
+      "hardenedScore": -0.19,
+      "hardenedSuccess": 0.0022
+    },
+    {
+      "id": "dns_filter",
+      "name": "DNS filtering",
+      "addScore": 8.92,
+      "addSuccess": -0.1506,
+      "recommendedScore": -1.01,
+      "recommendedSuccess": 0.0214,
+      "hardenedScore": -0.02,
+      "hardenedSuccess": 0.0007
+    },
+    {
+      "id": "backups",
+      "name": "Offline / immutable backups",
+      "addScore": 2.56,
+      "addSuccess": 0,
+      "recommendedScore": -0.02,
+      "recommendedSuccess": 0,
+      "hardenedScore": 0,
+      "hardenedSuccess": 0
+    },
+    {
+      "id": "siem",
+      "name": "SIEM / SOC monitoring",
+      "addScore": 5.72,
+      "addSuccess": -0.1193,
+      "recommendedScore": null,
+      "recommendedSuccess": null,
+      "hardenedScore": -0.03,
+      "hardenedSuccess": 0.0007
+    }
+  ],
+  "sensitivity": [
+    {
+      "delta": -0.3,
+      "none": {
+        "score": 48.28,
+        "success": 0.9413,
+        "scores": [
+          39.72,
+          41.08,
+          45.85,
+          61.74,
+          51,
+          50.27
+        ]
+      },
+      "typical": {
+        "score": 78.99,
+        "success": 0.4233,
+        "scores": [
+          96.67,
+          97.66,
+          66.37,
+          62.27,
+          51,
+          100
+        ]
+      },
+      "recommended": {
+        "score": 90.64,
+        "success": 0.19,
+        "scores": [
+          99.77,
+          97.66,
+          95.43,
+          100,
+          51,
+          100
+        ]
+      },
+      "hardened": {
+        "score": 96.48,
+        "success": 0.0705,
+        "scores": [
+          100,
+          100,
+          99.89,
+          100,
+          78.99,
+          100
+        ]
+      },
+      "rankingHolds": true
+    },
+    {
+      "delta": -0.2,
+      "none": {
+        "score": 48.28,
+        "success": 0.9413,
+        "scores": [
+          39.72,
+          41.08,
+          45.85,
+          61.74,
+          51,
+          50.27
+        ]
+      },
+      "typical": {
+        "score": 78.21,
+        "success": 0.4387,
+        "scores": [
+          94.02,
+          97.66,
+          64.32,
+          62.27,
+          51,
+          100
+        ]
+      },
+      "recommended": {
+        "score": 90.5,
+        "success": 0.1923,
+        "scores": [
+          99.65,
+          97.66,
+          94.72,
+          100,
+          51,
+          100
+        ]
+      },
+      "hardened": {
+        "score": 96.04,
+        "success": 0.0793,
+        "scores": [
+          100,
+          100,
+          99.76,
+          100,
+          76.45,
+          100
+        ]
+      },
+      "rankingHolds": true
+    },
+    {
+      "delta": -0.1,
+      "none": {
+        "score": 48.28,
+        "success": 0.9413,
+        "scores": [
+          39.72,
+          41.08,
+          45.85,
+          61.74,
+          51,
+          50.27
+        ]
+      },
+      "typical": {
+        "score": 77.43,
+        "success": 0.4532,
+        "scores": [
+          90.98,
+          97.66,
+          62.77,
+          62.19,
+          51,
+          100
+        ]
+      },
+      "recommended": {
+        "score": 90.44,
+        "success": 0.1933,
+        "scores": [
+          99.64,
+          97.66,
+          94.36,
+          100,
+          51,
+          100
+        ]
+      },
+      "hardened": {
+        "score": 95.62,
+        "success": 0.0878,
+        "scores": [
+          100,
+          100,
+          99.74,
+          100,
+          73.97,
+          100
+        ]
+      },
+      "rankingHolds": true
+    },
+    {
+      "delta": 0,
+      "none": {
+        "score": 48.28,
+        "success": 0.9413,
+        "scores": [
+          39.72,
+          41.08,
+          45.85,
+          61.74,
+          51,
+          50.27
+        ]
+      },
+      "typical": {
+        "score": 76.29,
+        "success": 0.4757,
+        "scores": [
+          88.14,
+          95.84,
+          60.6,
+          62.14,
+          51,
+          100
+        ]
+      },
+      "recommended": {
+        "score": 90.06,
+        "success": 0.2013,
+        "scores": [
+          99.41,
+          95.84,
+          94.14,
+          100,
+          51,
+          100
+        ]
+      },
+      "hardened": {
+        "score": 95.21,
+        "success": 0.096,
+        "scores": [
+          100,
+          100,
+          99.65,
+          100,
+          71.64,
+          100
+        ]
+      },
+      "rankingHolds": true
+    },
+    {
+      "delta": 0.1,
+      "none": {
+        "score": 48.28,
+        "success": 0.9413,
+        "scores": [
+          39.72,
+          41.08,
+          45.85,
+          61.74,
+          51,
+          50.27
+        ]
+      },
+      "typical": {
+        "score": 75.13,
+        "success": 0.498,
+        "scores": [
+          85.08,
+          93.77,
+          58.85,
+          62.1,
+          51,
+          100
+        ]
+      },
+      "recommended": {
+        "score": 89.52,
+        "success": 0.2127,
+        "scores": [
+          99.23,
+          93.77,
+          93.14,
+          100,
+          51,
+          100
+        ]
+      },
+      "hardened": {
+        "score": 94.74,
+        "success": 0.1057,
+        "scores": [
+          99.99,
+          100,
+          99.41,
+          100,
+          69.02,
+          100
+        ]
+      },
+      "rankingHolds": true
+    },
+    {
+      "delta": 0.2,
+      "none": {
+        "score": 48.28,
+        "success": 0.9413,
+        "scores": [
+          39.72,
+          41.08,
+          45.85,
+          61.74,
+          51,
+          50.27
+        ]
+      },
+      "typical": {
+        "score": 74.27,
+        "success": 0.5148,
+        "scores": [
+          82.56,
+          92.16,
+          57.87,
+          62.06,
+          51,
+          100
+        ]
+      },
+      "recommended": {
+        "score": 89.09,
+        "success": 0.2215,
+        "scores": [
+          99.09,
+          92.16,
+          92.3,
+          100,
+          51,
+          100
+        ]
+      },
+      "hardened": {
+        "score": 94.27,
+        "success": 0.1152,
+        "scores": [
+          99.99,
+          100,
+          99.03,
+          100,
+          66.58,
+          100
+        ]
+      },
+      "rankingHolds": true
+    },
+    {
+      "delta": 0.3,
+      "none": {
+        "score": 48.28,
+        "success": 0.9413,
+        "scores": [
+          39.72,
+          41.08,
+          45.85,
+          61.74,
+          51,
+          50.27
+        ]
+      },
+      "typical": {
+        "score": 72.99,
+        "success": 0.5412,
+        "scores": [
+          79.13,
+          89.75,
+          56.05,
+          62,
+          51,
+          100
+        ]
+      },
+      "recommended": {
+        "score": 88.55,
+        "success": 0.2333,
+        "scores": [
+          98.69,
+          89.75,
+          91.84,
+          100,
+          51,
+          100
+        ]
+      },
+      "hardened": {
+        "score": 93.8,
+        "success": 0.1243,
+        "scores": [
+          99.99,
+          99.99,
+          98.6,
+          100,
+          64.24,
+          100
+        ]
+      },
+      "rankingHolds": true
+    },
+    {
+      "delta": 0.4,
+      "none": {
+        "score": 48.28,
+        "success": 0.9413,
+        "scores": [
+          39.72,
+          41.08,
+          45.85,
+          61.74,
+          51,
+          50.27
+        ]
+      },
+      "typical": {
+        "score": 72,
+        "success": 0.5605,
+        "scores": [
+          76.64,
+          87.52,
+          54.89,
+          61.95,
+          51,
+          100
+        ]
+      },
+      "recommended": {
+        "score": 88.03,
+        "success": 0.2443,
+        "scores": [
+          98.19,
+          87.52,
+          91.48,
+          100,
+          51,
+          100
+        ]
+      },
+      "hardened": {
+        "score": 93.4,
+        "success": 0.1323,
+        "scores": [
+          99.98,
+          99.94,
+          98.19,
+          100,
+          62.28,
+          100
+        ]
+      },
+      "rankingHolds": true
+    }
+  ],
+  "convergence": [
+    {
+      "n": 25,
+      "scoreSd": 4.4,
+      "successSd": 0.0877
+    },
+    {
+      "n": 50,
+      "scoreSd": 2.91,
+      "successSd": 0.0575
+    },
+    {
+      "n": 100,
+      "scoreSd": 2.08,
+      "successSd": 0.0417
+    },
+    {
+      "n": 300,
+      "scoreSd": 1.35,
+      "successSd": 0.0285
+    },
+    {
+      "n": 1000,
+      "scoreSd": 0.62,
+      "successSd": 0.0136
+    }
+  ],
+  "scaling": [
+    {
+      "devices": 13,
+      "generateMs": 0.053,
+      "runMs": 0.075
+    },
+    {
+      "devices": 25,
+      "generateMs": 0.092,
+      "runMs": 0.195
+    },
+    {
+      "devices": 50,
+      "generateMs": 0.22,
+      "runMs": 0.783
+    },
+    {
+      "devices": 100,
+      "generateMs": 0.771,
+      "runMs": 2.842
+    },
+    {
+      "devices": 200,
+      "generateMs": 2.841,
+      "runMs": 10.704
+    }
+  ],
+  "monteCarlo300Ms": {
+    "none": 9.3,
+    "typical": 4.4,
+    "recommended": 3.2,
+    "hardened": 3.1
+  }
+}
