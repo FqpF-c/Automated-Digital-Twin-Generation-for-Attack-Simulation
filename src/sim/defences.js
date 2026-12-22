@@ -142,6 +142,13 @@ export const PRESETS = {
   },
 };
 
+/** Id of the preset the state matches exactly, or null for a custom mix. */
+export function matchPreset(state) {
+  const key = (s) => JSON.stringify(DEFENCES.filter((d) => s[d.id]?.enabled).map((d) => [d.id, s[d.id].targets, Object.keys(d.params).map((k) => s[d.id].params?.[k])]));
+  const now = key(state || {});
+  return Object.keys(PRESETS).find((id) => key(PRESETS[id].build()) === now) || null;
+}
+
 /** Does a host-scoped defence apply to the given device? */
 export function appliesTo(state, id, device) {
   const s = state?.[id];

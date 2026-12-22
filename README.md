@@ -1,7 +1,7 @@
 # Automated Digital Twin Generation for Attack Simulation and Defence Validation in Small Enterprise Networks
 
 A browser-based digital twin of a small office network. The twin is generated automatically from a network
-description (or an nmap scan), shown as an interactive 3D cutaway office on a black background, and used to
+description (or an nmap scan), shown as an interactive 3D cutaway office, and used to
 replay simulated cyber attacks against the defences you choose, so you can see which controls stop what before
 anything happens on a real network.
 
@@ -27,11 +27,11 @@ anything happens on a real network.
 - **Attacks**: six built-in profiles (human-operated ransomware, SMB worm, phishing RAT, RDP brute force,
   insider exfiltration, IoT botnet). Upload your own JSON/YAML profile, edit one in the page, or drop any file
   to get an unknown-sample profile built from its metadata.
-- **Step-by-step playback**: attack traffic flies between devices; devices turn red (compromised), amber (detected),
-  green (blocked) or blue (isolated), and their monitors show the state. Play, pause, step, scrub, change speed.
+- **Step-by-step playback**: attack traffic flies between devices; devices turn red (compromised), orange (detected),
+  green (blocked) or violet (isolated), and their labels and monitors show the state. Play, pause, step, scrub, change speed.
 - **Results**: resilience score and grade, devices compromised/encrypted, data stolen, time to detect and contain,
   kill-chain outcome per stage, which control stopped what, MITRE ATT&CK coverage, and prioritised recommendations
-  with one-click "Apply". Monte Carlo validation (300 runs) and a comparison against every preset. Download the
+  that can be switched on with one click. Results are marked out of date as soon as the setup changes. Monte Carlo validation (300 runs) and a comparison against every preset. Download the
   report as Markdown or JSON.
 - Everything you change is saved in your browser (localStorage).
 
@@ -60,6 +60,7 @@ Other commands:
 | `npm test` | Runs the automated tests (twin generation and simulation engine) |
 | `npm run build` then `npm run preview` | Production build in `dist/` and a local preview of it |
 | `npm run simulate -- --preset recommended --runs 300` | Runs a simulation from the command line and prints the report |
+| `npm run experiments` | Reruns the preset, ablation, sensitivity and scaling experiments and writes `experiments/` (about 12 s) |
 | `npm run import-nmap -- scan.xml > config/my-office.json` | Converts an nmap XML scan into a twin config |
 
 If PowerShell refuses to run `npm` ("running scripts is disabled"), use Command Prompt, or run
@@ -67,14 +68,15 @@ If PowerShell refuses to run `npm` ("running scripts is disabled"), use Command 
 
 ## Using the simulator
 
-1. **Twin tab**: see the generated network, click a device to inspect it. Use *Edit config*, *Load config*,
-   *Import nmap scan* to generate a different twin.
-2. **Defences tab**: pick a preset (No defences, Typical small business, Recommended baseline, Hardened), then switch
-   controls on/off, tune them, or limit host controls to chosen devices (also possible from a device's card).
-3. **Custom controls tab**: add a firewall, IDS, IPS or endpoint agent and write its rules.
-4. **Attack tab**: choose a profile or drop a file, optionally choose patient zero and a seed, then **Run simulation**.
-   Use **Validate** for 300 randomised runs and **Compare presets** to see how much each setup helps.
-5. **Results** and **Event log** tabs: read what happened and apply recommendations, then run again.
+1. **Network**: see the generated network and click a device to inspect it. *Import nmap scan*, *Load config* and
+   *Edit config* generate a different twin.
+2. **Defences**: pick a preset (None, Typical, Recommended, Hardened), then switch controls on or off, open one to tune
+   it, or limit host controls to chosen devices (also possible from a device's card).
+3. **Custom rules**: add a firewall, IDS, IPS or endpoint agent and write its rules.
+4. **Attack**: choose a profile or drop a file, optionally choose the first device hit and a random seed, then
+   **Run simulation** in the top bar. **Repeat 300 times** measures how reliable the setup is and **Compare presets**
+   shows how much each preset helps.
+5. **Results** and **Event log**: read what happened, turn on the suggested controls, then run again.
 
 Keyboard: `Space` play/pause, `→` step, `R` reset camera, `Esc` close the device card.
 
@@ -143,7 +145,13 @@ Devices without an IP get a DHCP-style address. Devices are placed in the 3D off
 `SRV-01`, `NAS-01`, `FW-01`, `SW-01`, `PRN-01`, `CAM-01`, `AP-01`), then by type; extra devices are still simulated.
 
 To build a config from a real network you own: `nmap -sV -O -oX scan.xml 192.168.1.0/24`, then use
-**Import nmap scan** in the Twin tab or `npm run import-nmap`. Only scan networks you are allowed to test.
+**Import nmap scan** in the Network tab or `npm run import-nmap`. Only scan networks you are allowed to test.
+
+## Reproducing the experiments
+
+`npm run experiments` runs every preset against every profile with 1000 seeds each, adds and removes each control in
+turn, shifts the evasion and stealth parameters, and times the engine on larger networks. Add `-- --runs 200` for a
+quicker pass. Everything except the timings is deterministic.
 
 ## Rebuilding the 3D model (optional)
 

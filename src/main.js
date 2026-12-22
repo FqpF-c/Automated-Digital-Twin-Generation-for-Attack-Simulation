@@ -3,12 +3,13 @@
 import './styles.css';
 import defaultConfig from '../config/network.json';
 import { generateTwin, TYPE_LABEL } from './twin/generator.js';
-import { OfficeScene, STATUS_COLORS, STATUS_LABEL } from './scene/office.js';
-import { DEFENCES, DEFENCE_BY_ID, PRESETS, emptyDefenceState, exampleCustomDefences, appliesTo } from './sim/defences.js';
+import { OfficeScene } from './scene/office.js';
+import { DEFENCES, DEFENCE_BY_ID, PRESETS, emptyDefenceState, exampleCustomDefences, appliesTo, matchPreset } from './sim/defences.js';
 import { simulate, monteCarlo } from './sim/engine.js';
 import { createLeftPanel } from './ui/leftPanel.js';
 import { createRightPanel } from './ui/rightPanel.js';
-import { esc, toast, store, clock } from './ui/util.js';
+import { esc, toast, store, clock, renderInto, ICONS } from './ui/util.js';
+import { STATUS_COLORS, STATUS_LABEL, applyTheme } from './ui/theme.js';
 
 const builtinProfiles = Object.values(import.meta.glob('../profiles/*.json', { eager: true, import: 'default' }))
   .sort((a, b) => a.name.localeCompare(b.name));
@@ -27,6 +28,7 @@ const app = {
   patientZero: null,
   seed: 42,
   sim: null,
+  stale: false, // the setup changed after the results on screen were produced
   mc: null,
   compare: null,
   selected: null,
@@ -68,7 +70,6 @@ const app = {
       if (unmapped.length) this.twinWarnings = [...this.twinWarnings, `Not shown in the 3D office (no free desk or slot): ${unmapped.join(', ')}. They are still simulated.`];
     }
     this.clearResults();
-    $('twin-name').textContent = `${this.twin.name} · ${this.twin.devices.length} devices`;
     if (!silent) toast(`Twin generated: ${this.twin.devices.length} devices, ${this.twin.summary.vulnerabilities} known weaknesses`);
     this.renderAll();
     return true;
@@ -109,15 +110,22 @@ const app = {
     this.left.render();
   },
   markStale() {
-    if (this.sim) $('now').textContent = 'Defences changed. Press Run to test the new setup.';
     this.mc = null;
     this.compare = null;
+    if (this.sim) {
+      this.stale = true;
+      this.player.pause();
+      $('now').textContent = 'The setup changed. Run the simulation again to test it.';
+    }
+    this.renderContext();
+    if (this.right?.tab === 'results') this.right.render();
   },
 
   // ---------------------------------------------------------------- profiles
   selectProfile(id) {
     this.profileId = id;
     store.set('profileId', id);
+    this.markStale();
     this.right.render();
   },
   addProfile(p) {
@@ -143,26 +151,29 @@ const app = {
       toast(err.message, 'error');
       return;
     }
+    this.stale = false;
     this.mc = null;
     this.compare = null;
     this.player.load(this.sim.events);
     this.right.show('log');
     this.player.play();
   },
+  /** Repeats and comparisons sit beside a single run, so make sure that run matches the setup. */
+  ensureRun() {
+    if (this.sim && !this.stale) return;
+    this.sim = simulate(this.input());
+    this.stale = false;
+    this.player.load(this.sim.events);
+    this.player.seek(this.sim.events.length);
+  },
   validate() {
-    const t0 = performance.now();
     try {
       this.mc = monteCarlo(this.input(), 300);
     } catch (err) {
       toast(err.message, 'error');
       return;
     }
-    toast(`300 runs in ${Math.round(performance.now() - t0)} ms`);
-    if (!this.sim) {
-      this.sim = simulate(this.input());
-      this.player.load(this.sim.events);
-      this.player.seek(this.sim.events.length);
-    }
+    this.ensureRun();
     this.right.show('results');
   },
   comparePresets() {
@@ -173,15 +184,12 @@ const app = {
     const cur = monteCarlo(this.input(), 150);
     rows.push({ id: 'current', name: 'Your current setup', meanScore: cur.meanScore, objectiveRate: cur.objectiveRate, current: true });
     this.compare = rows;
-    if (!this.sim) {
-      this.sim = simulate(this.input());
-      this.player.load(this.sim.events);
-      this.player.seek(this.sim.events.length);
-    }
+    this.ensureRun();
     this.right.show('results');
   },
   clearResults() {
     this.sim = null;
+    this.stale = false;
     this.mc = null;
     this.compare = null;
     this.player?.load([]);
@@ -207,28 +215,38 @@ const app = {
     const subnet = this.twin.subnets.find((s) => s.id === d.subnet);
     const fwd = this.twin.perimeter.portForwards.filter((f) => f.to === d.id);
     const simHost = this.sim?.devices[id];
-    card.innerHTML = `
-      <button class="small ghost close" data-close-card title="Close">✕</button>
-      <div class="row"><span class="dot" style="background:${STATUS_COLORS[st]}"></span><b>${esc(d.id)}</b><span class="badge">${esc(TYPE_LABEL[d.type] || d.type)}</span></div>
-      <div style="margin-top:2px">${esc(d.name)}</div>
-      <div class="kv">
-        <span>Status</span><span style="color:${STATUS_COLORS[st]}">${esc(STATUS_LABEL[st] || st)}</span>
-        <span>OS</span><span>${esc(d.os)}</span>
-        <span>IP / MAC</span><span class="mono">${esc(d.ip)}${d.ipSource === 'dhcp' ? ' (DHCP)' : ''}<br>${esc(d.mac)}</span>
-        <span>Network</span><span>${esc(subnet?.name || d.subnet)} · VLAN ${esc(d.vlan ?? '-')}</span>
-        ${d.user ? `<span>User</span><span>${esc(d.user)}${d.admin ? ' <span class="badge amber">admin</span>' : ''}</span>` : ''}
-        <span>Criticality</span><span>${'●'.repeat(d.criticality)}${'○'.repeat(5 - d.criticality)}</span>
-        <span>Services</span><span class="mono">${d.services.length ? d.services.map((s) => `${s.port}/${s.proto} ${esc(s.name)}`).join('<br>') : 'none listening'}</span>
-        ${d.data.length ? `<span>Data</span><span>${d.data.map(esc).join(', ')}</span>` : ''}
-        ${fwd.length ? `<span>Exposed</span><span style="color:#fca5a5">${fwd.map((f) => `${f.port}/${f.proto} from internet`).join(', ')}</span>` : ''}
-      </div>
-      ${d.vulns.length ? `<div class="muted" style="font-size:12px">Known weaknesses</div>${d.vulns.map((v) => `<div style="font-size:12px;margin-top:3px"><span class="badge ${v.severity === 'critical' ? 'red' : 'amber'}">${esc(v.severity)}</span> ${esc(v.id)}: ${esc(v.name)}</div>`).join('')}` : '<div class="muted" style="font-size:12px">No known weaknesses in the catalogue.</div>'}
-      ${simHost ? `<div class="muted" style="font-size:12px;margin-top:8px">Last simulation</div><div style="font-size:12px">${simHost.compromisedAt !== null ? `Compromised at ${clock(simHost.compromisedAt)}` : 'Not compromised'}${simHost.detectedAt !== null && simHost.detectedAt !== undefined ? `, detected at ${clock(simHost.detectedAt)}` : ''}${simHost.blocked ? `, ${simHost.blocked} attempts blocked` : ''}.</div>` : ''}
-      ${hostDefs.length ? `<div class="muted" style="font-size:12px;margin-top:8px">Host controls on this device</div><div class="chips">${hostDefs.map((x) => `<span class="chip ${appliesTo(this.defences, x.id, d) ? 'on' : ''}" data-host-def="${x.id}" title="${esc(x.description)}">${esc(x.name.split(' (')[0])}</span>`).join('')}</div>` : ''}`;
+    renderInto(card, `
+      <div class="head"><div class="grow"><b>${esc(d.id)}</b><span class="muted">${esc(d.name)}</span></div><button class="icon" data-close-card title="Close" aria-label="Close">${ICONS.close}</button></div>
+      <dl class="facts">
+        <div><dt>Status</dt><dd><span class="dot" style="background:${STATUS_COLORS[st]}"></span> ${esc(STATUS_LABEL[st] || st)}</dd></div>
+        <div><dt>Type</dt><dd>${esc(TYPE_LABEL[d.type] || d.type)}, ${esc(d.os)}</dd></div>
+        ${d.user ? `<div><dt>User</dt><dd>${esc(d.user)}</dd></div>` : ''}
+        <div><dt>Network</dt><dd>${esc(subnet?.name || d.subnet)}, VLAN ${esc(d.vlan ?? 'none')}</dd></div>
+        <div><dt>Address</dt><dd class="mono">${esc(d.ip)}<br>${esc(d.mac)}</dd></div>
+        <div><dt>Services</dt><dd class="mono">${d.services.length ? d.services.map((s) => `${esc(s.name)} ${s.port}`).join('<br>') : 'none'}</dd></div>
+        ${d.data.length ? `<div><dt>Data held</dt><dd>${d.data.map(esc).join(', ')}</dd></div>` : ''}
+        <div><dt>Importance</dt><dd>${d.criticality} of 5</dd></div>
+        ${fwd.length ? `<div><dt>Open to internet</dt><dd class="o-bad">${fwd.map((f) => `port ${f.port}`).join(', ')}</dd></div>` : ''}
+      </dl>
+      ${simHost ? `<h2>${this.stale ? 'Previous run' : 'This run'}</h2><div>${simHost.compromisedAt !== null ? `Compromised at ${clock(simHost.compromisedAt)}` : 'Not compromised'}${simHost.detectedAt !== null && simHost.detectedAt !== undefined ? `, detected at ${clock(simHost.detectedAt)}` : ''}${simHost.blocked ? `, ${simHost.blocked} ${simHost.blocked === 1 ? 'attempt' : 'attempts'} blocked` : ''}.</div>` : ''}
+      <h2>Known weaknesses</h2>
+      ${d.vulns.length ? d.vulns.map((v) => `<div class="vuln"><span class="outcome ${v.severity === 'critical' ? 'o-bad' : 'o-warn'}">${esc(v.severity[0].toUpperCase() + v.severity.slice(1))}</span> ${esc(v.name)} <span class="mono muted">${esc(v.id)}</span></div>`).join('') : '<div class="muted">None in the catalogue.</div>'}
+      ${hostDefs.length ? `<h2>Protection on this device</h2><div class="chips">${hostDefs.map((x) => { const on = appliesTo(this.defences, x.id, d); return `<button class="chip ${on ? 'on' : ''}" aria-pressed="${on}" data-host-def="${x.id}" title="${esc(x.description)}">${esc(x.name.split(' (')[0])}</button>`; }).join('')}</div>` : ''}`);
     card.classList.remove('hidden');
   },
 
+  /** Top bar summary: what will be attacked, by what, with which defences. */
+  renderContext() {
+    if (!this.twin || !this.defences) return;
+    const preset = matchPreset(this.defences);
+    const extra = this.custom.filter((c) => c.enabled !== false).length;
+    const def = `${preset ? PRESETS[preset].name.split(' (')[0] : 'Custom mix'}${extra ? ` + ${extra} custom` : ''}`;
+    $('context').innerHTML = [['twin', 'Network', this.twin.name], ['attack', 'Attack', this.profile()?.name || ''], ['defences', 'Defences', def]]
+      .map(([go, k, v]) => `<button data-go="${go}" title="${esc(k)}: ${esc(v)}"><span>${k}</span>${esc(v)}</button>`).join('');
+  },
+
   renderAll() {
+    this.renderContext();
     this.left?.render();
     this.right?.render();
     if (this.selected) this.showDeviceCard(this.selected);
@@ -250,6 +268,8 @@ function createPlayer() {
       const scrub = $('scrub');
       scrub.max = this.events.length;
       scrub.value = 0;
+      scrub.disabled = !this.events.length;
+      $('stage-marks').innerHTML = this.events.map((e, i) => (e.outcome === 'stage' ? `<i style="left:${(i / this.events.length) * 100}%" title="${esc(e.message)}"></i>` : '')).join('');
       this.ui();
     },
     speed() {
@@ -261,10 +281,10 @@ function createPlayer() {
       for (const eff of e.effects) app.scene.applyEffect(eff);
       if (animate) {
         if (e.src && e.dst && e.outcome !== 'stage') app.scene.sendPacket(e.src, e.dst, e.outcome === 'detected' ? 'detected' : e.outcome, this.speed());
-        else if (e.dst && ['blocked', 'detected', 'contained'].includes(e.outcome)) app.scene.pulseDevice(e.dst, { blocked: '#22c55e', detected: '#f59e0b', contained: '#38bdf8' }[e.outcome]);
+        else if (e.dst && ['blocked', 'detected', 'contained'].includes(e.outcome)) app.scene.pulseDevice(e.dst, STATUS_COLORS[e.outcome]);
         $('now').innerHTML = e.outcome === 'stage'
-          ? `<b>Stage ${e.stage + 1}:</b> ${esc(e.message)}${e.technique ? ` <span class="dim">(${esc(e.technique)} ${esc(e.techniqueName || '')})</span>` : ''}`
-          : `${esc(e.message)}${e.byName ? ` <span class="dim">· ${esc(e.byName)}</span>` : ''}`;
+          ? `<b>${e.stage + 1}. ${esc(e.message)}</b>${e.technique ? ` <span class="muted">${esc(e.technique)} ${esc(e.techniqueName || '')}</span>` : ''}`
+          : `${esc(e.message)}${e.byName ? ` <span class="muted">(${esc(e.byName)})</span>` : ''}`;
       }
     },
     step() {
@@ -308,11 +328,13 @@ function createPlayer() {
       this.pause();
       if (!app.sim) return;
       const r = app.sim.report;
-      $('now').innerHTML = `<b>Finished.</b> Score ${r.score}/100 (grade ${r.grade}). ${esc(r.verdict)}`;
+      $('now').innerHTML = `<b>Finished with a score of ${r.score}.</b> ${esc(r.verdict)}`;
       if (switchTab) app.right.show('results');
     },
     ui() {
-      $('btn-play').textContent = this.playing ? '❚❚ Pause' : this.events.length && this.index < this.events.length ? '▶ Play' : '▶ Run';
+      $('btn-play').innerHTML = this.playing ? ICONS.pause : ICONS.play;
+      $('btn-play').setAttribute('aria-label', this.playing ? 'Pause' : 'Play');
+      for (const id of ['btn-play', 'btn-step', 'btn-reset']) $(id).disabled = !this.events.length;
       $('scrub').value = this.index;
       const e = this.events[this.index - 1];
       $('clock').textContent = clock(e?.t || 0);
@@ -321,32 +343,42 @@ function createPlayer() {
     },
   };
   $('btn-play').onclick = () => (p.playing ? p.pause() : p.play());
-  $('btn-step').onclick = () => { p.pause(); if (!p.events.length) { app.run(); p.pause(); } else p.step(); };
-  $('btn-reset').onclick = () => { p.seek(0); $('now').textContent = 'Office reset. Press Play to replay the attack, or Run after changing defences.'; };
+  $('btn-step').innerHTML = ICONS.step;
+  $('btn-reset').innerHTML = ICONS.restart;
+  $('btn-step').onclick = () => { p.pause(); p.step(); };
+  $('btn-reset').onclick = () => { p.seek(0); $('now').textContent = 'Back at the start. Press play to watch the attack again.'; };
   $('scrub').oninput = (e) => p.seek(Number(e.target.value));
   return p;
 }
 
 // ------------------------------------------------------------------ chrome
 function wireChrome() {
-  const toggle = (btnId, panelId) => {
-    $(btnId).onclick = () => $(panelId).classList.toggle('collapsed');
+  const toggle = (btnId, cls) => {
+    $(btnId).onclick = () => $(btnId).setAttribute('aria-pressed', !$('shell').classList.toggle(cls));
   };
-  toggle('btn-toggle-left', 'left-panel');
-  toggle('btn-toggle-right', 'right-panel');
-  $('btn-links').onclick = (e) => {
-    const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
-    e.currentTarget.setAttribute('aria-pressed', on);
-    app.scene.setLinksVisible(on);
+  toggle('btn-toggle-left', 'no-left');
+  toggle('btn-toggle-right', 'no-right');
+  const viewToggle = (btnId, fn) => {
+    $(btnId).onclick = () => {
+      const on = $(btnId).getAttribute('aria-pressed') !== 'true';
+      $(btnId).setAttribute('aria-pressed', on);
+      fn(on);
+    };
   };
-  $('btn-bloom').onclick = (e) => {
-    const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
-    e.currentTarget.setAttribute('aria-pressed', on);
-    app.scene.setBloom(on);
-  };
+  viewToggle('btn-links', (on) => app.scene.setLinksVisible(on));
+  viewToggle('btn-labels', (on) => app.scene.setLabelsVisible(on));
   $('btn-reset-view').onclick = () => app.scene.resetView();
-  $('legend').innerHTML = ['clean', 'delivered', 'compromised', 'detected', 'blocked', 'contained', 'encrypted']
-    .map((s) => `<span><i class="dot" style="background:${STATUS_COLORS[s]}"></i>${STATUS_LABEL[s]}</span>`).join('');
+  $('run-sim').onclick = () => app.run();
+  $('context').onclick = (e) => {
+    const go = e.target.closest('[data-go]')?.dataset.go;
+    if (!go) return;
+    const side = go === 'attack' ? 'right' : 'left';
+    $('shell').classList.remove(`no-${side}`);
+    $(`btn-toggle-${side}`).setAttribute('aria-pressed', true);
+    app[side].show(go);
+  };
+  $('legend').innerHTML = [['clean', 'Online'], ['delivered', 'Delivered'], ['compromised', 'Compromised'], ['detected', 'Detected'], ['blocked', 'Blocked'], ['contained', 'Isolated'], ['encrypted', 'Encrypted'], ['impacted', 'Data accessed']]
+    .map(([s, l]) => `<span><i class="dot" style="background:${STATUS_COLORS[s]}"></i>${l}</span>`).join('');
 
   $('device-card').addEventListener('click', (e) => {
     if (e.target.closest('[data-close-card]')) return app.selectDevice(null);
@@ -355,10 +387,10 @@ function wireChrome() {
   });
 
   window.addEventListener('keydown', (e) => {
-    if (e.target.matches('input, textarea, select')) return;
-    if (e.code === 'Space') { e.preventDefault(); $('btn-play').click(); }
+    if (e.target.matches('input, textarea, select') || !$('modal').classList.contains('hidden') || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.code === 'Space' && !e.target.matches('button, summary, a')) { e.preventDefault(); app.player.events.length ? $('btn-play').click() : app.run(); }
     if (e.key === 'ArrowRight') $('btn-step').click();
-    if (e.key === 'Escape') { app.selectDevice(null); $('modal').classList.add('hidden'); }
+    if (e.key === 'Escape') app.selectDevice(null);
     if (e.key === 'r' || e.key === 'R') app.scene.resetView();
   });
 }
@@ -368,7 +400,7 @@ function showTooltip(id, x, y) {
   if (!id) return tip.classList.add('hidden');
   const d = app.twin.devices.find((v) => v.id === id);
   const st = app.scene.visualStatus(id);
-  tip.innerHTML = `<b>${esc(id)}</b> ${esc(d?.name || '')}<br><span style="color:${STATUS_COLORS[st]}">${esc(STATUS_LABEL[st] || st)}</span> <span class="dim">${esc(d?.ip || '')}</span>`;
+  tip.innerHTML = `${esc(d?.name || id)}<br>${esc(STATUS_LABEL[st] || st)}`;
   tip.style.left = `${x + 14}px`;
   tip.style.top = `${y + 14}px`;
   tip.classList.remove('hidden');
@@ -376,7 +408,9 @@ function showTooltip(id, x, y) {
 
 // ------------------------------------------------------------------ boot
 async function boot() {
+  applyTheme();
   app.scene = new OfficeScene($('scene'), {
+    labels: $('labels'),
     onSelect: (id) => app.selectDevice(id),
     onHover: showTooltip,
   });

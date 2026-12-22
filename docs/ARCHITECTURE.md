@@ -28,6 +28,7 @@ backups) and data theft; reaching the attacker's objective multiplies the score 
 Recommendations are derived from what succeeded and which controls were missing, each with an "apply" payload.
 
 ## 5. Visualisation (`src/scene/office.js`)
-Three.js renderer with ACES tone mapping, soft shadows, a room environment map and bloom. The Blender model's
+Three.js renderer with ACES tone mapping, soft shadows and a room environment map. Status colours live in `src/ui/theme.js` and are shared by the scene, the
+panels and the CSS. The Blender model's
 `DEV_<id>` objects are mapped to twin devices; status is shown by emissive tint, floating markers, LED colour and a
 canvas texture on each monitor. Packets travel along Bézier arcs between device anchors.

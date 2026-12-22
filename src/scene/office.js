@@ -5,33 +5,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-
-export const STATUS_COLORS = {
-  clean: '#5eead4',
-  delivered: '#facc15',
-  compromised: '#ef4444',
-  detected: '#f59e0b',
-  contained: '#38bdf8',
-  blocked: '#22c55e',
-  encrypted: '#b91c1c',
-  impacted: '#fb7185',
-  unmapped: '#64748b',
-};
-
-export const STATUS_LABEL = {
-  clean: 'Online',
-  delivered: 'Payload delivered',
-  compromised: 'Compromised',
-  detected: 'Compromised, detected',
-  contained: 'Isolated',
-  blocked: 'Attack blocked',
-  encrypted: 'Files encrypted',
-  impacted: 'Data accessed',
-};
+import { STATUS_COLORS, OUTCOME_COLORS, ACCENT, STAGE_BACKGROUND } from '../ui/theme.js';
 
 const SLOT_TYPES = {
   workstation: ['WS-01', 'WS-02', 'WS-03', 'WS-04', 'WS-05', 'WS-06'],
@@ -56,10 +30,13 @@ export function assignSlots(twin, slotIds) {
 }
 
 export class OfficeScene {
-  constructor(canvas, { onSelect, onHover } = {}) {
+  constructor(canvas, { onSelect, onHover, labels } = {}) {
     this.canvas = canvas;
     this.onSelect = onSelect;
     this.onHover = onHover;
+    this.labelRoot = labels;
+    this.labelEls = {};
+    this.userMoved = false;
     this.slots = {}; // slotId -> { node, meshes, materials, screen, anchor, marker }
     this.deviceToSlot = {};
     this.slotToDevice = {};
@@ -78,16 +55,16 @@ export class OfficeScene {
   init() {
     const r = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
     r.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    r.setClearColor(0x000000, 1);
+    r.setClearColor(STAGE_BACKGROUND, 1);
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.ACESFilmicToneMapping;
-    r.toneMappingExposure = 1.05;
+    r.toneMappingExposure = 0.92;
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
     this.renderer = r;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x000000);
+    scene.background = new THREE.Color(STAGE_BACKGROUND);
     this.scene = scene;
     const pmrem = new THREE.PMREMGenerator(r);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -106,7 +83,7 @@ export class OfficeScene {
     c.maxDistance = 40;
     c.maxPolarAngle = Math.PI * 0.46;
     c.screenSpacePanning = true;
-    c.addEventListener('start', () => { this.camTween = null; });
+    c.addEventListener('start', () => { this.camTween = null; this.userMoved = true; });
     this.controls = c;
 
     // warm interior lighting, a daylight key through the window and a soft fill
@@ -123,28 +100,16 @@ export class OfficeScene {
     const fill = new THREE.DirectionalLight(0xdfe8ff, 0.7);
     fill.position.set(10, 8, 12);
     scene.add(fill);
-    const lamp = new THREE.PointLight(0xffc98a, 6, 7, 1.6);
-    lamp.position.set(-4.45, 1.6, 3.45);
-    scene.add(lamp);
-    const windowGlow = new THREE.PointLight(0xfff0d8, 8, 9, 1.4);
-    windowGlow.position.set(2.6, 1.9, -3.2);
-    scene.add(windowGlow);
-
     this.links.visible = true;
     scene.add(this.links);
-
-    this.composer = new EffectComposer(r);
-    this.composer.addPass(new RenderPass(scene, this.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.32, 0.25, 2.4);
-    this.composer.addPass(this.bloom);
-    this.composer.addPass(new OutputPass());
 
     this.raycaster = new THREE.Raycaster();
     this.pointer = new THREE.Vector2();
     this.canvas.addEventListener('pointermove', (e) => this.handlePointer(e, false));
     this.canvas.addEventListener('click', (e) => this.handlePointer(e, true));
     this.canvas.addEventListener('dblclick', () => { if (this.hovered) this.focusDevice(this.slotToDevice[this.hovered]); });
-    window.addEventListener('resize', () => this.resize());
+    this.canvas.addEventListener('pointerleave', () => { this.hovered = null; this.onHover?.(null); });
+    new ResizeObserver(() => this.resize()).observe(this.canvas.parentElement);
     this.resize();
     this.renderer.setAnimationLoop(() => this.frame());
   }
@@ -159,6 +124,8 @@ export class OfficeScene {
       o.castShadow = !/floor|rug|slab|wall|window|cap_|edge_|skirting|curtain/.test(n);
       if (o.material?.emissive && o.material.emissiveIntensity > 0 && o.material.emissive.getHex() !== 0) {
         o.castShadow = false;
+        // lamps and the window read as lit surfaces, without washing out the room
+        o.material.emissiveIntensity = Math.min(o.material.emissiveIntensity, 0.55);
       }
     });
     this.scene.add(root);
@@ -166,8 +133,9 @@ export class OfficeScene {
     root.updateMatrixWorld(true);
 
     const internet = new THREE.Group();
-    internet.position.set(-2.5, 5.6, -6.2);
-    const globe = new THREE.Mesh(new THREE.IcosahedronGeometry(0.45, 1), new THREE.MeshBasicMaterial({ color: 0x60a5fa, wireframe: true, transparent: true, opacity: 0.75 }));
+    const room = new THREE.Box3().setFromObject(root);
+    internet.position.set(room.min.x + 1.6, room.max.y + 0.55, room.min.z + 0.2);
+    const globe = new THREE.Mesh(new THREE.IcosahedronGeometry(0.3, 1), new THREE.MeshBasicMaterial({ color: ACCENT, wireframe: true, transparent: true, opacity: 0.7, toneMapped: false }));
     internet.add(globe);
     this.internetGlobe = globe;
     this.scene.add(internet);
@@ -202,9 +170,11 @@ export class OfficeScene {
       marker.userData.baseY = marker.position.y;
       marker.userData.slot = slot;
       this.scene.add(marker);
-      this.slots[slot] = { node: o, meshes, screen, anchor: inRack ? new THREE.Vector3(center.x, center.y, box.max.z + 0.05) : center, marker, box };
+      this.slots[slot] = { node: o, meshes, screen, anchor: inRack ? new THREE.Vector3(center.x, center.y, box.max.z + 0.05) : center, marker, box, inRack,
+        labelPos: inRack ? new THREE.Vector3(box.max.x + 0.1, center.y, box.max.z) : top.clone().add(new THREE.Vector3(0, 0.28, 0)) };
     });
-    this.dimLights = root.getObjectByName('Hex_Light_0');
+    this.roomBox = new THREE.Box3().setFromObject(root);
+    this.frameHome();
   }
 
   slotIds() {
@@ -265,7 +235,7 @@ export class OfficeScene {
       }
       ctx.fillStyle = 'rgba(255,255,255,0.1)';
       ctx.fillRect(110, 70, 340, 170);
-      ctx.fillStyle = '#5eead4';
+      ctx.fillStyle = '#e2e8f0';
       ctx.font = '600 26px system-ui, sans-serif';
       ctx.fillText(dev?.user ? dev.user.split(' ')[0] : 'Online', 280, 160);
     } else {
@@ -299,6 +269,7 @@ export class OfficeScene {
     this.devices = Object.fromEntries(twin.devices.map((d) => [d.id, d]));
     this.deviceToSlot = assignSlots(twin, this.slotIds());
     this.slotToDevice = Object.fromEntries(Object.entries(this.deviceToSlot).map(([d, s]) => [s, d]));
+    this.buildLabels();
     this.resetStates();
     this.buildLinks();
     return this.deviceToSlot;
@@ -310,6 +281,59 @@ export class OfficeScene {
     this.packets.forEach((p) => this.scene.remove(p.mesh));
     this.packets = [];
     this.refreshAll();
+  }
+
+  /** One HTML label per device shown in the office, plus the internet. */
+  buildLabels() {
+    if (!this.labelRoot) return;
+    this.labelRoot.textContent = '';
+    this.labelEls = {};
+    for (const id of [...Object.keys(this.deviceToSlot), this.twin.internet.id]) {
+      const el = document.createElement('span');
+      el.textContent = id === this.twin.internet.id ? this.twin.internet.name : id;
+      this.labelRoot.appendChild(el);
+      this.labelEls[id] = el;
+    }
+  }
+
+  setLabelsVisible(v) {
+    if (this.labelRoot) this.labelRoot.style.display = v ? '' : 'none';
+  }
+
+  /** Labels sit on their device; overlapping ones are pushed apart vertically. */
+  placeLabels() {
+    const w = this.canvas.clientWidth;
+    const h = this.canvas.clientHeight;
+    const v = new THREE.Vector3();
+    const placed = [];
+    for (const [id, el] of Object.entries(this.labelEls)) {
+      const slot = this.slots[this.deviceToSlot[id]];
+      if (slot) v.copy(slot.labelPos);
+      else v.copy(this.internetAnchor).add(new THREE.Vector3(0, 0.55, 0));
+      v.project(this.camera);
+      if (!el.dataset.w) el.dataset.w = el.offsetWidth;
+      const width = Number(el.dataset.w);
+      const x = ((v.x + 1) / 2) * w;
+      placed.push({ el, x0: slot?.inRack ? x : x - width / 2, width, y: ((1 - v.y) / 2) * h });
+    }
+    placed.sort((a, b) => a.y - b.y);
+    const gap = 19;
+    for (let pass = 0; pass < 12; pass++) {
+      let moved = false;
+      for (let i = 0; i < placed.length; i++) {
+        for (let j = i + 1; j < placed.length; j++) {
+          const a = placed[i];
+          const b = placed[j];
+          const over = gap - (b.y - a.y);
+          if (over <= 0.5 || a.x0 > b.x0 + b.width + 3 || b.x0 > a.x0 + a.width + 3) continue;
+          a.y -= over / 2;
+          b.y += over / 2;
+          moved = true;
+        }
+      }
+      if (!moved) break;
+    }
+    for (const l of placed) l.el.style.transform = `translate(${l.x0.toFixed(1)}px, ${(l.y - 8).toFixed(1)}px)`;
   }
 
   visualStatus(id) {
@@ -357,7 +381,13 @@ export class OfficeScene {
     if (!s) return;
     const color = new THREE.Color(STATUS_COLORS[status] || '#ffffff');
     s.status = status;
-    s.marker.visible = status !== 'unmapped';
+    s.marker.visible = !['clean', 'unmapped'].includes(status) && !s.inRack;
+    const label = this.labelEls[this.slotToDevice[slot]];
+    if (label) {
+      const alert = !['clean', 'unmapped'].includes(status);
+      label.classList.toggle('alert', alert);
+      label.style.background = alert ? STATUS_COLORS[status] : '';
+    }
     s.marker.userData.gem.material.color.copy(color);
     s.marker.userData.ring.material.color.copy(color);
     s.marker.userData.pulse = !['clean', 'unmapped'].includes(status);
@@ -392,14 +422,14 @@ export class OfficeScene {
   buildLinks() {
     this.links.clear();
     if (!this.twin) return;
-    const kindColor = { wan: 0x60a5fa, trunk: 0x22d3ee, ethernet: 0x2dd4bf, wifi: 0xa78bfa };
+    const linkColor = ACCENT;
     for (const l of this.twin.links) {
       const a = this.anchorOf(l.a === 'EDGE' ? this.twin.edgeId : l.a);
       const b = this.anchorOf(l.b === 'EDGE' ? this.twin.edgeId : l.b);
       if (!a || !b) continue;
       const pts = this.curve(a, b).getPoints(32);
       const geo = new THREE.BufferGeometry().setFromPoints(pts);
-      const mat = new THREE.LineDashedMaterial({ color: kindColor[l.kind] || 0x2dd4bf, dashSize: 0.12, gapSize: 0.08, transparent: true, opacity: 0.45, toneMapped: false });
+      const mat = new THREE.LineDashedMaterial({ color: linkColor, dashSize: 0.12, gapSize: 0.08, transparent: true, opacity: l.kind === 'wan' || l.kind === 'trunk' ? 0.8 : 0.4, toneMapped: false });
       const line = new THREE.Line(geo, mat);
       line.computeLineDistances();
       this.links.add(line);
@@ -410,16 +440,12 @@ export class OfficeScene {
     this.links.visible = v;
   }
 
-  setBloom(v) {
-    this.bloom.enabled = v;
-  }
-
   /** Animate a packet between two endpoints. outcome: success | blocked | detected | failed */
   sendPacket(src, dst, outcome, speed = 1) {
     const a = this.anchorOf(src);
     const b = this.anchorOf(dst);
     if (!a || !b || a.equals(b)) return;
-    const color = { success: 0xef4444, blocked: 0x22c55e, failed: 0x94a3b8, detected: 0xf59e0b }[outcome] || 0xffffff;
+    const color = OUTCOME_COLORS[outcome] || OUTCOME_COLORS.failed;
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), new THREE.MeshBasicMaterial({ color, toneMapped: false }));
     const trail = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.25, toneMapped: false }));
     mesh.add(trail);
@@ -470,15 +496,16 @@ export class OfficeScene {
 
   select(id) {
     const slot = id ? this.deviceToSlot[id] : null;
-    if (this.selected && this.selected !== slot) this.highlight(this.selected, false);
-    this.selected = slot;
+    const previous = this.selected;
+    this.selected = slot; // before un-highlighting, which repaints and would re-highlight it
+    if (previous && previous !== slot) this.highlight(previous, false);
     if (slot) this.highlight(slot, true);
   }
 
   highlight(slot, on, amount = 0.3) {
     const s = this.slots[slot];
     if (!s) return;
-    s.marker.scale.setScalar(on ? 1.5 : 1);
+    this.labelEls[this.slotToDevice[slot]]?.classList.toggle('sel', on && this.selected === slot);
     if (!on) {
       this.paintSlot(slot, s.status || 'clean');
       return;
@@ -486,7 +513,7 @@ export class OfficeScene {
     if (s.status && !['clean', 'unmapped'].includes(s.status)) return;
     for (const m of s.meshes) {
       if (m === s.screen?.mesh || m.name.startsWith('LED_') || !m.material.emissive) continue;
-      m.material.emissive.set(0x5eead4);
+      m.material.emissive.set(ACCENT);
       m.material.emissiveIntensity = amount;
     }
   }
@@ -496,22 +523,63 @@ export class OfficeScene {
     if (!slot) return;
     const target = this.slots[slot].anchor.clone();
     const dir = this.camera.position.clone().sub(this.controls.target).normalize();
-    this.camTween = { target, pos: target.clone().add(dir.multiplyScalar(10)), k: 0 };
+    this.userMoved = true;
+    this.camTween = { target, pos: target.clone().add(dir.multiplyScalar(11)), k: 0 };
   }
 
   resetView() {
+    this.userMoved = false;
+    this.fitHome();
     this.camTween = { target: this.homeTarget.clone(), pos: this.homePos.clone(), k: 0 };
   }
 
+  /** Work out the closest camera position that shows the whole room at the current aspect. */
+  fitHome() {
+    if (!this.roomBox) return;
+    const { min, max } = this.roomBox;
+    const pts = [this.internetAnchor.clone().add(new THREE.Vector3(0, 0.9, 0))];
+    for (const x of [min.x, max.x]) for (const z of [min.z, max.z]) pts.push(new THREE.Vector3(x, 0, z));
+    pts.push(new THREE.Vector3(min.x, max.y, min.z), new THREE.Vector3(max.x, max.y, min.z), new THREE.Vector3(min.x, max.y, max.z));
+    const cam = this.camera.clone();
+    const dir = new THREE.Vector3(1, 0.86, 1).normalize();
+    const target = this.homeTarget.clone();
+    let dist = 20;
+    const bounds = () => {
+      cam.position.copy(target).addScaledVector(dir, dist);
+      cam.lookAt(target);
+      cam.updateMatrixWorld(true);
+      const p = pts.map((v) => v.clone().project(cam));
+      const xs = p.map((v) => v.x);
+      const ys = p.map((v) => v.y);
+      return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+    };
+    for (let i = 0; i < 24; i++) {
+      const b = bounds();
+      const halfH = Math.tan((cam.fov * Math.PI) / 360) * dist;
+      target.addScaledVector(new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), ((b.x0 + b.x1) / 2) * halfH * cam.aspect);
+      target.addScaledVector(new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1), ((b.y0 + b.y1) / 2) * halfH);
+      dist *= Math.max((b.x1 - b.x0) / 2 / 0.95, (b.y1 - b.y0) / 2 / 0.93);
+    }
+    this.homeTarget = target;
+    this.homePos = target.clone().addScaledVector(dir, dist);
+  }
+
+  frameHome() {
+    this.camTween = null;
+    this.fitHome();
+    this.controls.target.copy(this.homeTarget);
+    this.camera.position.copy(this.homePos);
+  }
+
   resize() {
-    const w = this.canvas.clientWidth || window.innerWidth;
-    const h = this.canvas.clientHeight || window.innerHeight;
+    const w = this.canvas.parentElement.clientWidth;
+    const h = this.canvas.parentElement.clientHeight;
+    if (!w || !h) return;
     this.renderer.setSize(w, h, false);
-    this.composer.setSize(w, h);
     this.camera.aspect = w / h;
-    // keep the whole office in frame on narrow screens
-    this.camera.fov = w / h < 1 ? 42 : 30;
     this.camera.updateProjectionMatrix();
+    if (!this.userMoved) this.frameHome();
+    this.renderer.render(this.scene, this.camera);
   }
 
   frame() {
@@ -533,7 +601,7 @@ export class OfficeScene {
     }
     for (const l of this.leds) {
       const on = Math.sin(t * l.speed + l.phase) > -0.3;
-      l.mesh.material.emissiveIntensity = on ? 6 : 0.6;
+      l.mesh.material.emissiveIntensity = on ? 1.6 : 0.3;
     }
     if (this.internetGlobe) this.internetGlobe.rotation.y += dt * 0.4;
     for (let i = this.packets.length - 1; i >= 0; i--) {
@@ -557,15 +625,7 @@ export class OfficeScene {
         this.bursts.splice(i, 1);
       }
     }
-    this.composer.render();
-  }
-
-  /** Screen position of a device (for floating labels). */
-  screenPos(id) {
-    const a = this.anchorOf(id);
-    if (!a) return null;
-    const v = a.clone().project(this.camera);
-    const rect = this.canvas.getBoundingClientRect();
-    return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height, visible: v.z < 1 };
+    this.renderer.render(this.scene, this.camera);
+    this.placeLabels();
   }
 }
